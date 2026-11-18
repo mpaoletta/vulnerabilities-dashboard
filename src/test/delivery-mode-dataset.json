@@ -1,0 +1,486 @@
+{
+ "meta": {
+  "generatedAt": "2026-11-17T12:54:38+00:00",
+  "purpose": "Datos reales del portfolio, persistidos por sbom-security-orchestrator.",
+  "rules": {
+   "type": "A/C → A, B/AB → B, N/A sin vulnerabilidades (original en sourceType)",
+   "demoState": "estado real por fase y stage (API de escritura)",
+   "estimate": "proyección con estimationModel sobre el snapshot vigente",
+   "size": "S < 150k LOC | M 150k-300k | L > 300k"
+  },
+  "demoOnly": [],
+  "estimationModel": {
+   "phaseOverheadSeconds": 60,
+   "fixdeps": {
+    "bumpSeconds": 90,
+    "bumpCompileFactor": 1.4,
+    "bumpUsd": 0.85,
+    "codeChangeSeconds": 210,
+    "codeChangeCompileFactor": 1.8,
+    "codeChangeUsd": 1.6
+   },
+   "fixcode": {
+    "secondsPerFile": 120,
+    "compileFactor": 1,
+    "usdPerFile": 0.4
+   },
+   "fixsecrets": {
+    "triageSecondsPerType": 45,
+    "triageUsdPerType": 0.12,
+    "secondsPerFile": 100,
+    "compileFactor": 0.5,
+    "usdPerFile": 0.35
+   },
+   "reviewUsd": 3.2
+  },
+  "caps": {
+   "filesPerRepo": 500,
+   "findingsPerFile": 200,
+   "note": "los listados se recortan; los totales son reales"
+  },
+  "anonymized": false,
+  "source": "database",
+  "tenant": "e2e-delivery",
+  "estimated": [
+   "fleet.repositories[].estimate",
+   "repositories.*.estimate"
+  ]
+ },
+ "fleet": {
+  "repositoryCount": 2,
+  "totals": {
+   "dependencies": 2,
+   "code": 0,
+   "secrets": 0,
+   "secretsActive": 0,
+   "potential": 2,
+   "linesOfCode": 2400,
+   "reviewSeconds": 2.0
+  },
+  "distributions": {
+   "byType": {
+    "A": 2
+   },
+   "bySize": {
+    "S": 2
+   },
+   "byLanguage": {
+    "—": 2
+   },
+   "byStage": {
+    "remediated": 2
+   }
+  },
+  "repositories": [
+   {
+    "slug": "e2e-github-repo",
+    "type": "A",
+    "stack": "",
+    "language": "",
+    "buildSystem": "",
+    "framework": "",
+    "linesOfCode": 1200,
+    "size": "S",
+    "complexity": 40,
+    "cognitiveComplexity": 0,
+    "duplicatedLinesDensity": 0,
+    "vulnerabilities": {
+     "dependencies": 1,
+     "code": 0,
+     "secrets": 0,
+     "secretsActive": 0
+    },
+    "severityCounts": {
+     "dependencies": {
+      "HIGH": 1
+     },
+     "code": {}
+    },
+    "potential": 1,
+    "compiles": true,
+    "compileTimeSeconds": 0.0,
+    "testCases": 0,
+    "testBaselineFailing": 0,
+    "reviewSeconds": 1.0,
+    "units": {
+     "fixdeps": 0,
+     "fixcode": 0,
+     "fixsecrets": 0
+    },
+    "unitDetail": {
+     "depsSimple": 0,
+     "depsCodeChange": 0,
+     "sastFiles": 0,
+     "secretTypes": 0,
+     "secretFiles": 0
+    },
+    "estimate": {
+     "fixdeps": {
+      "units": 0,
+      "seconds": 0.0,
+      "usd": 0.0
+     },
+     "fixcode": {
+      "units": 0,
+      "seconds": 0.0,
+      "usd": 0.0
+     },
+     "fixsecrets": {
+      "units": 0,
+      "seconds": 0.0,
+      "usd": 0.0
+     },
+     "total": {
+      "seconds": 0.0,
+      "usd": 0.0
+     }
+    },
+    "demoState": {
+     "stage": "remediated",
+     "phases": [
+      {
+       "phase": "review",
+       "status": "done"
+      },
+      {
+       "phase": "fixdeps",
+       "status": "not-applicable"
+      },
+      {
+       "phase": "fixcode",
+       "status": "not-applicable"
+      },
+      {
+       "phase": "fixsecrets",
+       "status": "not-applicable"
+      }
+     ]
+    },
+    "hasDetail": true,
+    "actual": {
+     "fixdeps": null,
+     "fixcode": null,
+     "fixsecrets": null
+    },
+    "lastRun": {
+     "fixdeps": null,
+     "fixcode": null,
+     "fixsecrets": null
+    },
+    "deliveryMode": "github"
+   },
+   {
+    "slug": "e2e-plain-repo",
+    "type": "A",
+    "stack": "",
+    "language": "",
+    "buildSystem": "",
+    "framework": "",
+    "linesOfCode": 1200,
+    "size": "S",
+    "complexity": 40,
+    "cognitiveComplexity": 0,
+    "duplicatedLinesDensity": 0,
+    "vulnerabilities": {
+     "dependencies": 1,
+     "code": 0,
+     "secrets": 0,
+     "secretsActive": 0
+    },
+    "severityCounts": {
+     "dependencies": {
+      "HIGH": 1
+     },
+     "code": {}
+    },
+    "potential": 1,
+    "compiles": true,
+    "compileTimeSeconds": 0.0,
+    "testCases": 0,
+    "testBaselineFailing": 0,
+    "reviewSeconds": 1.0,
+    "units": {
+     "fixdeps": 0,
+     "fixcode": 0,
+     "fixsecrets": 0
+    },
+    "unitDetail": {
+     "depsSimple": 0,
+     "depsCodeChange": 0,
+     "sastFiles": 0,
+     "secretTypes": 0,
+     "secretFiles": 0
+    },
+    "estimate": {
+     "fixdeps": {
+      "units": 0,
+      "seconds": 0.0,
+      "usd": 0.0
+     },
+     "fixcode": {
+      "units": 0,
+      "seconds": 0.0,
+      "usd": 0.0
+     },
+     "fixsecrets": {
+      "units": 0,
+      "seconds": 0.0,
+      "usd": 0.0
+     },
+     "total": {
+      "seconds": 0.0,
+      "usd": 0.0
+     }
+    },
+    "demoState": {
+     "stage": "remediated",
+     "phases": [
+      {
+       "phase": "review",
+       "status": "done"
+      },
+      {
+       "phase": "fixdeps",
+       "status": "not-applicable"
+      },
+      {
+       "phase": "fixcode",
+       "status": "not-applicable"
+      },
+      {
+       "phase": "fixsecrets",
+       "status": "not-applicable"
+      }
+     ]
+    },
+    "hasDetail": true,
+    "actual": {
+     "fixdeps": null,
+     "fixcode": null,
+     "fixsecrets": null
+    },
+    "lastRun": {
+     "fixdeps": null,
+     "fixcode": null,
+     "fixsecrets": null
+    }
+   }
+  ]
+ },
+ "repositories": {
+  "e2e-github-repo": {
+   "slug": "e2e-github-repo",
+   "classification": {
+    "type": "A",
+    "sourceType": "A",
+    "rationale": "ok",
+    "blocking": []
+   },
+   "stack": {
+    "language": "",
+    "buildSystem": "",
+    "framework": ""
+   },
+   "runtime": null,
+   "codeMetrics": {
+    "linesOfCode": 1200,
+    "complexity": 40
+   },
+   "compile": {
+    "status": "passed",
+    "seconds": 0.0,
+    "requiredEnvVars": []
+   },
+   "tests": {
+    "hasTests": null,
+    "testFiles": null,
+    "testCases": null,
+    "frameworks": []
+   },
+   "testBaseline": {
+    "status": null,
+    "compile": null,
+    "command": null
+   },
+   "timing": {
+    "phases": [
+     {
+      "name": "review",
+      "startedAt": "2026-11-17T12:54:36+00:00",
+      "completedAt": "2026-11-17T12:54:36.491784+00:00",
+      "durationSeconds": 1
+     }
+    ],
+    "totalSeconds": null
+   },
+   "dependencies": {
+    "total": 1,
+    "severityCounts": {
+     "HIGH": 1
+    },
+    "byType": {},
+    "plan": {
+     "levels": [],
+     "residualByPackage": [],
+     "residualTotal": 0,
+     "potentialAfterLevel3": 1
+    }
+   },
+   "sast": {
+    "total": 0,
+    "qualityGate": "OK",
+    "severityCounts": {},
+    "byRule": {},
+    "files": []
+   },
+   "secrets": {
+    "total": 0,
+    "active": 0,
+    "byType": {},
+    "filesTotal": 0,
+    "activeFiles": 0,
+    "files": []
+   },
+   "units": {
+    "fixdeps": 0,
+    "fixcode": 0,
+    "fixsecrets": 0
+   },
+   "unitDetail": {
+    "depsSimple": 0,
+    "depsCodeChange": 0,
+    "sastFiles": 0,
+    "secretTypes": 0,
+    "secretFiles": 0
+   },
+   "estimate": {
+    "fixdeps": {
+     "units": 0,
+     "seconds": 0.0,
+     "usd": 0.0
+    },
+    "fixcode": {
+     "units": 0,
+     "seconds": 0.0,
+     "usd": 0.0
+    },
+    "fixsecrets": {
+     "units": 0,
+     "seconds": 0.0,
+     "usd": 0.0
+    },
+    "total": {
+     "seconds": 0.0,
+     "usd": 0.0
+    }
+   }
+  },
+  "e2e-plain-repo": {
+   "slug": "e2e-plain-repo",
+   "classification": {
+    "type": "A",
+    "sourceType": "A",
+    "rationale": "ok",
+    "blocking": []
+   },
+   "stack": {
+    "language": "",
+    "buildSystem": "",
+    "framework": ""
+   },
+   "runtime": null,
+   "codeMetrics": {
+    "linesOfCode": 1200,
+    "complexity": 40
+   },
+   "compile": {
+    "status": "passed",
+    "seconds": 0.0,
+    "requiredEnvVars": []
+   },
+   "tests": {
+    "hasTests": null,
+    "testFiles": null,
+    "testCases": null,
+    "frameworks": []
+   },
+   "testBaseline": {
+    "status": null,
+    "compile": null,
+    "command": null
+   },
+   "timing": {
+    "phases": [
+     {
+      "name": "review",
+      "startedAt": "2026-11-17T12:54:37+00:00",
+      "completedAt": "2026-11-17T12:54:37.715906+00:00",
+      "durationSeconds": 1
+     }
+    ],
+    "totalSeconds": null
+   },
+   "dependencies": {
+    "total": 1,
+    "severityCounts": {
+     "HIGH": 1
+    },
+    "byType": {},
+    "plan": {
+     "levels": [],
+     "residualByPackage": [],
+     "residualTotal": 0,
+     "potentialAfterLevel3": 1
+    }
+   },
+   "sast": {
+    "total": 0,
+    "qualityGate": "OK",
+    "severityCounts": {},
+    "byRule": {},
+    "files": []
+   },
+   "secrets": {
+    "total": 0,
+    "active": 0,
+    "byType": {},
+    "filesTotal": 0,
+    "activeFiles": 0,
+    "files": []
+   },
+   "units": {
+    "fixdeps": 0,
+    "fixcode": 0,
+    "fixsecrets": 0
+   },
+   "unitDetail": {
+    "depsSimple": 0,
+    "depsCodeChange": 0,
+    "sastFiles": 0,
+    "secretTypes": 0,
+    "secretFiles": 0
+   },
+   "estimate": {
+    "fixdeps": {
+     "units": 0,
+     "seconds": 0.0,
+     "usd": 0.0
+    },
+    "fixcode": {
+     "units": 0,
+     "seconds": 0.0,
+     "usd": 0.0
+    },
+    "fixsecrets": {
+     "units": 0,
+     "seconds": 0.0,
+     "usd": 0.0
+    },
+    "total": {
+     "seconds": 0.0,
+     "usd": 0.0
+    }
+   }
+  }
+ }
+}

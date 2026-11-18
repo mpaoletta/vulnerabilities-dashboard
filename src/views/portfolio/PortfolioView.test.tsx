@@ -2,6 +2,7 @@ import { act, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { renderApp } from '../../test/renderApp'
+import { renderTenantApp, resetTenantApp } from '../../test/renderTenantApp'
 
 const bodyRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
 const slugs = () => bodyRows().map((r) => within(r).getAllByRole('cell')[0].textContent)
@@ -75,5 +76,37 @@ describe('Portfolio', () => {
       expect(r).toHaveAttribute('data-tour', 'row-' + slug)
       expect(r).toHaveAttribute('tabindex', '0')
     }
+  })
+})
+
+describe('Portfolio con un repo en modo GitHub', () => {
+  afterEach(resetTenantApp)
+
+  const row = (slug: string) => document.querySelector(`[data-tour="row-${slug}"]`) as HTMLElement
+
+  it('marca sólo ese repo y no ofrece acciones sobre él', async () => {
+    await renderTenantApp('#/dashboard')
+    expect(within(row('demo-api')).getByText('GitHub')).toHaveAttribute('title', 'Sólo lectura: el repositorio se gestiona desde GitHub')
+    expect(within(row('legacy-web')).queryByText('GitHub')).toBeNull()
+    expect(document.querySelectorAll('[data-managed="github"]')).toHaveLength(1)
+    for (const slug of ['demo-api', 'legacy-web']) expect(within(row(slug)).queryByRole('button')).toBeNull()
+    expect(document.querySelector('[data-review="demo-api"]')).toBeNull()
+  })
+
+  it('la fila sigue abriendo el repo, en sólo lectura', async () => {
+    await renderTenantApp('#/dashboard')
+    window.scrollTo = (() => {}) as typeof window.scrollTo
+    const user = userEvent.setup()
+    await user.click(row('demo-api'))
+    await act(async () => {
+      window.dispatchEvent(new HashChangeEvent('hashchange'))
+    })
+    expect(await screen.findByRole('heading', { level: 1, name: 'demo-api' })).toBeInTheDocument()
+    expect(document.querySelector('main [data-managed="github"]')).toHaveTextContent('Sólo lectura')
+  })
+
+  it('la demo no marca ningún repo', async () => {
+    await renderApp()
+    expect(document.querySelector('[data-managed="github"]')).toBeNull()
   })
 })

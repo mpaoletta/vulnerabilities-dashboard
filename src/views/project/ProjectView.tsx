@@ -10,6 +10,7 @@ import { SectionLabel } from '../../components/SectionLabel'
 import { useConnection } from '../../data/connection'
 import { useDataset } from '../../data/context'
 import type { FleetRepository } from '../../data/types'
+import { GITHUB_MANAGED_MSG, isGithubManaged } from '../../domain/delivery'
 import { estimate } from '../../domain/estimate'
 import { dec, donut, n, t, typeBg, typeFg } from '../../domain/format'
 import { itemsFor } from '../../domain/items'
@@ -35,6 +36,8 @@ export function ProjectView({ slug }: { slug: string }) {
   const R = D.fleet.repositories
   const row = R.find((r) => r.slug === slug)!
   const d = D.repositories[slug]
+  // Modo de entrega GitHub: sólo lectura por repo, en runtime (READONLY es global y de build).
+  const managed = isGithubManaged(row)
   const items = itemsFor(d)
   const sel = selectionFor(state, slug, items)
   const est = useMemo(() => estimate(row, items, D.meta.estimationModel, sel), [row, items, D.meta.estimationModel, sel])
@@ -156,7 +159,17 @@ export function ProjectView({ slug }: { slug: string }) {
       </div>
 
       {/* add-worker-triggered-review: sólo con un portfolio real (el contexto es null en la demo). */}
-      {reviews && <ReviewControls runner={reviews} slug={slug} rerun />}
+      {reviews && !managed && <ReviewControls runner={reviews} slug={slug} rerun />}
+
+      {managed && (
+        <div role="note" data-managed="github" className={styles.managed}>
+          <span className={styles.managedTag}>GitHub</span>
+          <span>
+            Sólo lectura: {GITHUB_MANAGED_MSG}. El review, las correcciones y el pull request los dispara cada push a la rama
+            configurada, en GitHub Actions; desde acá no se ejecutan reviews ni remediaciones.
+          </span>
+        </div>
+      )}
 
       <section data-tour="hero" className={styles.hero}>
         <Card pad="lg" data-tour="hero-tipo" className={styles.heroCard}>
@@ -287,25 +300,30 @@ export function ProjectView({ slug }: { slug: string }) {
       </section>
 
       <div className={styles.h2Row}>
-        <h2 className={styles.h2}>Selección de vulnerabilidades a reparar</h2>
-        <span className={styles.h2Sub}>cada cambio recalcula unidades de trabajo, tiempo y costo</span>
+        <h2 className={styles.h2}>{managed ? 'Vulnerabilidades a reparar' : 'Selección de vulnerabilidades a reparar'}</h2>
+        <span className={styles.h2Sub}>
+          {managed
+            ? 'la selección la define el ciclo de GitHub; unidades, tiempo y costo son los del plan completo'
+            : 'cada cambio recalcula unidades de trabajo, tiempo y costo'}
+        </span>
       </div>
 
       <section className={styles.work}>
-        <SelectionGrid slug={slug} row={row} detail={d} items={items} sel={sel} est={est} />
+        <SelectionGrid slug={slug} row={row} detail={d} items={items} sel={sel} est={est} locked={managed} />
         <EstimatePanel
           row={row}
           items={items}
           est={est}
           totalVulns={totalVulns}
-          runAll={READONLY ? undefined : <RunAllButton slug={slug} row={row} />}
+          runAll={READONLY || managed ? undefined : <RunAllButton slug={slug} row={row} />}
         />
       </section>
 
-      {/* Ejecución de la remediación: no existe en la edición review. */}
-      {!READONLY && <PhaseCards slug={slug} row={row} est={est} totalVulns={totalVulns} clean={clean} />}
+      {/* Ejecución de la remediación: no existe en la edición review ni en un repo en modo GitHub. */}
+      {!READONLY && !managed && <PhaseCards slug={slug} row={row} est={est} totalVulns={totalVulns} clean={clean} />}
 
-      {/* Gates de PR (add-github-pr-gate): sólo con un portfolio real conectado. */}
+      {/* Gates de PR (add-github-pr-gate): sólo con un portfolio real conectado. Es lectura y
+          aprobación de gates, no remediación: sigue visible en un repo en modo GitHub. */}
       {!READONLY && D.meta.source === 'database' && connection && <PullRequestsPanel slug={slug} connection={connection} />}
     </main>
   )

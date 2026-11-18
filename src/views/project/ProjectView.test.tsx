@@ -1,9 +1,11 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderApp } from '../../test/renderApp'
+import { renderTenantApp, resetTenantApp } from '../../test/renderTenantApp'
 import { itemsFor } from '../../domain/items'
 import { demoDataset } from '../../test/dataset'
 import App from '../../app/App'
+import type { PrGate } from '../../data/types'
 
 const SLUG = 'vega-web'
 
@@ -135,5 +137,81 @@ describe('Proyecto', () => {
       'última corrida: 15 corregidas · 2 sin corregir · parcial · policy gate no pasa',
     )
     expect(card('fixdeps')).not.toHaveTextContent('última corrida')
+  })
+})
+
+// Modo de entrega GitHub (add-github-delivery-mode): en el dataset del tenant, `demo-api` está
+// en modo GitHub y `legacy-web` no.
+describe('Proyecto de un repo en modo GitHub', () => {
+  afterEach(resetTenantApp)
+
+  const controls = () => ({
+    review: screen.queryByRole('button', { name: 'Re-ejecutar review' }),
+    runAll: screen.queryByRole('button', { name: 'Ejecutar las 3 fases en secuencia' }),
+    phases: screen.queryByText('Fases de remediación'),
+    notice: document.querySelector('[data-managed="github"]'),
+  })
+
+  it('es de sólo lectura: sin review, sin ejecución y con el aviso', async () => {
+    const { fetchMock } = await renderTenantApp('#/repo/demo-api')
+    expect(screen.getByRole('heading', { level: 1, name: 'demo-api' })).toBeInTheDocument()
+    const c = controls()
+    expect(c.review).toBeNull()
+    expect(c.runAll).toBeNull()
+    expect(c.phases).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Ejecutar/ })).toBeNull()
+    expect(within(estimatePanel()).queryByRole('button')).toBeNull()
+    expect(c.notice).toHaveTextContent('el repositorio se gestiona desde GitHub')
+    // los datos se muestran igual
+    expect(document.querySelector('[data-tour="hero"]')).not.toBeNull()
+    expect(document.querySelector('[data-tour="grid"]')).not.toBeNull()
+    expect(fetchMock.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === 'POST')).toHaveLength(0)
+  })
+
+  it('la grilla se lee pero no arma una selección', async () => {
+    await renderTenantApp('#/repo/demo-api')
+    const before = estimatePanel().textContent
+    expect(within(group('bulk')).queryByRole('button')).toBeNull()
+    expect(group('bulk')).toHaveTextContent('selección gestionada desde GitHub')
+    const boxes = within(group('grid')).getAllByRole('checkbox')
+    expect(boxes.length).toBeGreaterThan(0)
+    for (const box of boxes) expect(box).toBeDisabled()
+    fireEvent.click(boxes[0])
+    expect(estimatePanel().textContent).toBe(before)
+  })
+
+  it('conserva el panel de Pull Requests', async () => {
+    const gate: PrGate = {
+      pr: 7,
+      prUrl: 'https://github.com/acme/demo-api/pull/7',
+      branch: 'sbom/fix-1',
+      state: 'pass',
+      latest: {
+        runKey: 'gate-pr7-x',
+        pr: 7,
+        headSha: 'abcdef1234567',
+        branch: 'sbom/fix-1',
+        baseRef: 'main',
+        result: 'pass',
+        policyPassed: true,
+        fingerprint: 'f'.repeat(64),
+        blocking: [],
+        exitCode: 0,
+        startedAt: '2026-10-02T10:00:00Z',
+      },
+    }
+    await renderTenantApp('#/repo/demo-api', undefined, [gate])
+    expect(screen.getByTestId('pull-requests')).toHaveTextContent('Pull Requests')
+  })
+
+  it('el otro repo del mismo dataset conserva todos sus controles', async () => {
+    await renderTenantApp('#/repo/legacy-web')
+    const c = controls()
+    expect(c.review).toBeEnabled()
+    expect(c.runAll).toBeInTheDocument()
+    expect(c.phases).toBeInTheDocument()
+    expect(c.notice).toBeNull()
+    expect(within(group('bulk')).getAllByRole('button').length).toBeGreaterThan(0)
+    expect(within(group('grid')).getAllByRole('checkbox').some((b) => !(b as HTMLButtonElement).disabled)).toBe(true)
   })
 })

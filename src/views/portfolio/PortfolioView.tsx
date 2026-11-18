@@ -10,6 +10,7 @@ import { SectionLabel } from '../../components/SectionLabel'
 import { StackedBar } from '../../components/StackedBar'
 import { useDataset } from '../../data/context'
 import type { FleetRepository } from '../../data/types'
+import { GITHUB_MANAGED_MSG, isGithubManaged } from '../../domain/delivery'
 import { n, t, typeBg, typeFg, usd } from '../../domain/format'
 import { progress } from '../../domain/phases'
 import { UnreviewedSection } from './UnreviewedSection'
@@ -296,7 +297,14 @@ export function PortfolioView() {
                       if (e.key === 'Enter') open(r.slug)
                     }}
                   >
-                    <td className={styles.slug}>{r.slug}</td>
+                    <td className={styles.slug}>
+                      {r.slug}
+                      {isGithubManaged(r) && (
+                        <span className={styles.managedTag} data-managed="github" title={'Sólo lectura: ' + GITHUB_MANAGED_MSG}>
+                          GitHub
+                        </span>
+                      )}
+                    </td>
                     <td>
                       <Pill bg={typeBg(r.type)} fg={typeFg(r.type)}>
                         {r.type}

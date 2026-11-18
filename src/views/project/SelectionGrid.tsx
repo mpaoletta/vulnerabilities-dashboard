@@ -17,6 +17,8 @@ interface Props {
   items: Items
   sel: Selection
   est: LiveEstimate
+  /** Repo en modo GitHub: la grilla se lee pero no se arma una selección para ejecutar. */
+  locked?: boolean
 }
 
 interface GridRow {
@@ -60,7 +62,7 @@ const TABS: Array<[Tab, string]> = [
   ['secrets', 'Secretos'],
 ]
 
-export function SelectionGrid({ slug, row, detail: d, items: it, sel, est }: Props) {
+export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, locked = false }: Props) {
   const { state, dispatch } = useStore()
   // Sólo con un portfolio real (runner de jobs); en la edición review no hay provider.
   const realRun = !!useContext(PhaseRunnerContext)?.real
@@ -257,15 +259,16 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est }: Pro
         ))}
       </div>
       <div data-tour="bulk" className={styles.bulk}>
-        {bulkActions(it, tab, d).map((b) => (
-          <button key={b.label} type="button" className={styles.bulkBtn} onClick={() => update(b.apply)}>
-            {b.label}
-          </button>
-        ))}
+        {!locked &&
+          bulkActions(it, tab, d).map((b) => (
+            <button key={b.label} type="button" className={styles.bulkBtn} onClick={() => update(b.apply)}>
+              {b.label}
+            </button>
+          ))}
         <span className={styles.selLabel}>
-          {selCount} de {pool.length} seleccionadas
+          {locked ? pool.length + ' en el plan · selección gestionada desde GitHub' : selCount + ' de ' + pool.length + ' seleccionadas'}
         </span>
-        {realRun && tab === 'code' && (
+        {!locked && realRun && tab === 'code' && (
           <span className={styles.unitNote}>se corrige por archivo y severidad: elegir un hallazgo incluye los demás del mismo par</span>
         )}
       </div>
@@ -288,6 +291,7 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est }: Pro
                   state={tri}
                   empty={!g.ids.length}
                   label={'Seleccionar grupo ' + g.title}
+                  disabled={locked}
                   onToggle={() => update((s) => setSel(s, g.ids, !(g.ids.length && on === g.ids.length)))}
                 />
                 <button
@@ -309,7 +313,7 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est }: Pro
                       <input
                         type="checkbox"
                         checked={r.checked}
-                        disabled={r.disabled}
+                        disabled={r.disabled || locked}
                         aria-label={r.aria}
                         onChange={() => r.id && update((s) => setSel(s, [r.id!], !s[r.id!]))}
                       />

@@ -19,6 +19,7 @@ import {
 } from '../data/jobs'
 import { ApiError } from '../data/source'
 import type { Dataset, FixPhaseKey, JobProgress, KeyInfo, RemediationJob, WorkerInfo } from '../data/types'
+import { GITHUB_MANAGED_MSG, isGithubManaged } from '../domain/delivery'
 import { estimate } from '../domain/estimate'
 import { itemsFor } from '../domain/items'
 import { jobBody, jobSelection } from '../domain/jobSelection'
@@ -228,6 +229,8 @@ export function useJobRunner(
   const blockReason = useCallback(
     (slug: string, phases: FixPhaseKey[]): string | null => {
       if (keyInfo?.scope === 'read') return 'la key es de sólo lectura'
+      // La API rechaza el job con 409: ningún worker toma un repo en modo GitHub.
+      if (isGithubManaged(data.fleet.repositories.find((r) => r.slug === slug))) return GITHUB_MANAGED_MSG
       if (reviewing?.(slug)) return REVIEW_RUNNING_MSG
       const job = jobs[slug]
       if (isActive(job)) return job?.phases.includes('review') ? REVIEW_RUNNING_MSG : 'el repo ya tiene un job en curso'

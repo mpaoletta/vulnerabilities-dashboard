@@ -168,7 +168,8 @@
      },
      "fixcode": null,
      "fixsecrets": null
-    }
+    },
+    "deliveryMode": "github"
    },
    {
     "slug": "legacy-web",

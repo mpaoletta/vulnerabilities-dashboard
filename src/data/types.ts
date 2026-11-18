@@ -116,6 +116,11 @@ export interface FleetRepository {
   actual?: Partial<Record<FixPhaseKey, { seconds: number; usd?: number | null } | null>>
   /** Resultado de la última ejecución terminal de cada fase de fix, según sus propios veredictos. */
   lastRun?: Partial<Record<FixPhaseKey, PhaseLastRun | null>>
+  /**
+   * Modo de entrega del último review. `'github'`: el repo se gestiona desde GitHub Actions y
+   * el dashboard lo muestra en sólo lectura. Ausente en los repos de CLI/worker.
+   */
+  deliveryMode?: string | null
 }
 
 export interface PhaseLastRun {

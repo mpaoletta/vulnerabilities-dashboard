@@ -270,3 +270,16 @@
   color: var(--fg3);
   margin-right: auto;
 }
+
+/* Repo en modo de entrega GitHub (sólo lectura). */
+.managedTag {
+  margin-left: 8px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--fg2);
+}
