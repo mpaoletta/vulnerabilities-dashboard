@@ -10,7 +10,7 @@ import { SectionLabel } from '../../components/SectionLabel'
 import { StackedBar } from '../../components/StackedBar'
 import { useDataset } from '../../data/context'
 import type { FleetRepository } from '../../data/types'
-import { GITHUB_MANAGED_MSG, isGithubManaged } from '../../domain/delivery'
+import { managedForge, type ManagedForge } from '../../domain/delivery'
 import { n, t, typeBg, typeFg, usd } from '../../domain/format'
 import { progress } from '../../domain/phases'
 import { UnreviewedSection } from './UnreviewedSection'
@@ -56,6 +56,16 @@ function sortKey(r: FleetRepository, k: string): string | number {
 
 function colors(keys: string[], palette: string[], fixed?: Record<string, string>) {
   return keys.map((k, i) => fixed?.[k] || palette[i % palette.length])
+}
+
+/** Etiqueta de un repo gestionado desde GitHub o GitLab (sólo lectura). */
+function ManagedTag({ forge }: { forge: ManagedForge | null }) {
+  if (!forge) return null
+  return (
+    <span className={styles.managedTag} data-managed={forge.mode} title={'Sólo lectura: ' + forge.reason}>
+      {forge.label}
+    </span>
+  )
 }
 
 export function PortfolioView() {
@@ -173,6 +183,12 @@ export function PortfolioView() {
 
   return (
     <main className={`${layout.main} ${layout.mainWide}`}>
+      {F.repositories.length === 0 && (
+        <div role="note" data-empty="portfolio" className={styles.empty}>
+          Este portfolio todavía no tiene repositorios con un review terminado. Un repositorio aparece acá cuando termina su
+          primer review; si hay uno en curso, recargá en unos minutos.
+        </div>
+      )}
       <section data-tour="kpis" className={styles.kpis}>
         {kpis.map((k) => (
           <Kpi key={k.label} {...k} />
@@ -299,11 +315,7 @@ export function PortfolioView() {
                   >
                     <td className={styles.slug}>
                       {r.slug}
-                      {isGithubManaged(r) && (
-                        <span className={styles.managedTag} data-managed="github" title={'Sólo lectura: ' + GITHUB_MANAGED_MSG}>
-                          GitHub
-                        </span>
-                      )}
+                      <ManagedTag forge={managedForge(r.deliveryMode)} />
                     </td>
                     <td>
                       <Pill bg={typeBg(r.type)} fg={typeFg(r.type)}>

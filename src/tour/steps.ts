@@ -62,6 +62,11 @@ export function buildTourSteps(D: Dataset, readonly = READONLY): TourStep[] {
   const hit = cache.get(D)
   if (hit) return hit
   const F = D.fleet
+  // Portfolio sin repositorios (tenant nuevo, o su primer review en curso): no hay guía.
+  if (!F.repositories.length) {
+    cache.set(D, [])
+    return []
+  }
   const { main, topSecret, remediated } = pickDemoRepos(D)
   const md = D.repositories[main.slug]
   const totalV = F.totals.dependencies + F.totals.code + F.totals.secretsActive

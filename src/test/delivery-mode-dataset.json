@@ -1,6 +1,6 @@
 {
  "meta": {
-  "generatedAt": "2026-11-17T12:54:38+00:00",
+  "generatedAt": "2026-11-19T15:17:55+00:00",
   "purpose": "Datos reales del portfolio, persistidos por sbom-security-orchestrator.",
   "rules": {
    "type": "A/C → A, B/AB → B, N/A sin vulnerabilidades (original en sourceType)",
@@ -47,28 +47,28 @@
   ]
  },
  "fleet": {
-  "repositoryCount": 2,
+  "repositoryCount": 3,
   "totals": {
-   "dependencies": 2,
+   "dependencies": 3,
    "code": 0,
    "secrets": 0,
    "secretsActive": 0,
-   "potential": 2,
-   "linesOfCode": 2400,
-   "reviewSeconds": 2.0
+   "potential": 3,
+   "linesOfCode": 3600,
+   "reviewSeconds": 3.0
   },
   "distributions": {
    "byType": {
-    "A": 2
+    "A": 3
    },
    "bySize": {
-    "S": 2
+    "S": 3
    },
    "byLanguage": {
-    "—": 2
+    "—": 3
    },
    "byStage": {
-    "remediated": 2
+    "remediated": 3
    }
   },
   "repositories": [
@@ -168,6 +168,103 @@
      "fixsecrets": null
     },
     "deliveryMode": "github"
+   },
+   {
+    "slug": "e2e-gitlab-repo",
+    "type": "A",
+    "stack": "",
+    "language": "",
+    "buildSystem": "",
+    "framework": "",
+    "linesOfCode": 1200,
+    "size": "S",
+    "complexity": 40,
+    "cognitiveComplexity": 0,
+    "duplicatedLinesDensity": 0,
+    "vulnerabilities": {
+     "dependencies": 1,
+     "code": 0,
+     "secrets": 0,
+     "secretsActive": 0
+    },
+    "severityCounts": {
+     "dependencies": {
+      "HIGH": 1
+     },
+     "code": {}
+    },
+    "potential": 1,
+    "compiles": true,
+    "compileTimeSeconds": 0.0,
+    "testCases": 0,
+    "testBaselineFailing": 0,
+    "reviewSeconds": 1.0,
+    "units": {
+     "fixdeps": 0,
+     "fixcode": 0,
+     "fixsecrets": 0
+    },
+    "unitDetail": {
+     "depsSimple": 0,
+     "depsCodeChange": 0,
+     "sastFiles": 0,
+     "secretTypes": 0,
+     "secretFiles": 0
+    },
+    "estimate": {
+     "fixdeps": {
+      "units": 0,
+      "seconds": 0.0,
+      "usd": 0.0
+     },
+     "fixcode": {
+      "units": 0,
+      "seconds": 0.0,
+      "usd": 0.0
+     },
+     "fixsecrets": {
+      "units": 0,
+      "seconds": 0.0,
+      "usd": 0.0
+     },
+     "total": {
+      "seconds": 0.0,
+      "usd": 0.0
+     }
+    },
+    "demoState": {
+     "stage": "remediated",
+     "phases": [
+      {
+       "phase": "review",
+       "status": "done"
+      },
+      {
+       "phase": "fixdeps",
+       "status": "not-applicable"
+      },
+      {
+       "phase": "fixcode",
+       "status": "not-applicable"
+      },
+      {
+       "phase": "fixsecrets",
+       "status": "not-applicable"
+      }
+     ]
+    },
+    "hasDetail": true,
+    "actual": {
+     "fixdeps": null,
+     "fixcode": null,
+     "fixsecrets": null
+    },
+    "lastRun": {
+     "fixdeps": null,
+     "fixcode": null,
+     "fixsecrets": null
+    },
+    "deliveryMode": "gitlab"
    },
    {
     "slug": "e2e-plain-repo",
@@ -306,8 +403,115 @@
     "phases": [
      {
       "name": "review",
-      "startedAt": "2026-11-17T12:54:36+00:00",
-      "completedAt": "2026-11-17T12:54:36.491784+00:00",
+      "startedAt": "2026-11-19T15:17:52+00:00",
+      "completedAt": "2026-11-19T15:17:52.851528+00:00",
+      "durationSeconds": 1
+     }
+    ],
+    "totalSeconds": null
+   },
+   "dependencies": {
+    "total": 1,
+    "severityCounts": {
+     "HIGH": 1
+    },
+    "byType": {},
+    "plan": {
+     "levels": [],
+     "residualByPackage": [],
+     "residualTotal": 0,
+     "potentialAfterLevel3": 1
+    }
+   },
+   "sast": {
+    "total": 0,
+    "qualityGate": "OK",
+    "severityCounts": {},
+    "byRule": {},
+    "files": []
+   },
+   "secrets": {
+    "total": 0,
+    "active": 0,
+    "byType": {},
+    "filesTotal": 0,
+    "activeFiles": 0,
+    "files": []
+   },
+   "units": {
+    "fixdeps": 0,
+    "fixcode": 0,
+    "fixsecrets": 0
+   },
+   "unitDetail": {
+    "depsSimple": 0,
+    "depsCodeChange": 0,
+    "sastFiles": 0,
+    "secretTypes": 0,
+    "secretFiles": 0
+   },
+   "estimate": {
+    "fixdeps": {
+     "units": 0,
+     "seconds": 0.0,
+     "usd": 0.0
+    },
+    "fixcode": {
+     "units": 0,
+     "seconds": 0.0,
+     "usd": 0.0
+    },
+    "fixsecrets": {
+     "units": 0,
+     "seconds": 0.0,
+     "usd": 0.0
+    },
+    "total": {
+     "seconds": 0.0,
+     "usd": 0.0
+    }
+   }
+  },
+  "e2e-gitlab-repo": {
+   "slug": "e2e-gitlab-repo",
+   "classification": {
+    "type": "A",
+    "sourceType": "A",
+    "rationale": "ok",
+    "blocking": []
+   },
+   "stack": {
+    "language": "",
+    "buildSystem": "",
+    "framework": ""
+   },
+   "runtime": null,
+   "codeMetrics": {
+    "linesOfCode": 1200,
+    "complexity": 40
+   },
+   "compile": {
+    "status": "passed",
+    "seconds": 0.0,
+    "requiredEnvVars": []
+   },
+   "tests": {
+    "hasTests": null,
+    "testFiles": null,
+    "testCases": null,
+    "frameworks": []
+   },
+   "testBaseline": {
+    "status": null,
+    "compile": null,
+    "command": null
+   },
+   "timing": {
+    "phases": [
+     {
+      "name": "review",
+      "startedAt": "2026-11-19T15:17:54+00:00",
+      "completedAt": "2026-11-19T15:17:54.140905+00:00",
       "durationSeconds": 1
      }
     ],
@@ -413,8 +617,8 @@
     "phases": [
      {
       "name": "review",
-      "startedAt": "2026-11-17T12:54:37+00:00",
-      "completedAt": "2026-11-17T12:54:37.715906+00:00",
+      "startedAt": "2026-11-19T15:17:55+00:00",
+      "completedAt": "2026-11-19T15:17:55.391714+00:00",
       "durationSeconds": 1
      }
     ],

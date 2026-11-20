@@ -3,6 +3,7 @@ import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it } from 'vitest'
 import { renderApp } from '../../test/renderApp'
 import { renderTenantApp, resetTenantApp } from '../../test/renderTenantApp'
+import { tenantDataset } from '../../test/tenantDataset'
 
 const bodyRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
 const slugs = () => bodyRows().map((r) => within(r).getAllByRole('cell')[0].textContent)
@@ -108,5 +109,21 @@ describe('Portfolio con un repo en modo GitHub', () => {
   it('la demo no marca ningún repo', async () => {
     await renderApp()
     expect(document.querySelector('[data-managed="github"]')).toBeNull()
+  })
+})
+
+describe('Portfolio con un repo en modo GitLab', () => {
+  afterEach(resetTenantApp)
+
+  it('marca sólo ese repo, con la etiqueta GitLab', async () => {
+    const data = tenantDataset()
+    data.fleet.repositories.find((r) => r.slug === 'demo-api')!.deliveryMode = 'gitlab'
+    await renderTenantApp('#/dashboard', data)
+    const row = (slug: string) => document.querySelector(`[data-tour="row-${slug}"]`) as HTMLElement
+    expect(within(row('demo-api')).getByText('GitLab')).toHaveAttribute('title', 'Sólo lectura: el repositorio se gestiona desde GitLab')
+    expect(within(row('legacy-web')).queryByText('GitLab')).toBeNull()
+    expect(document.querySelectorAll('[data-managed]')).toHaveLength(1)
+    expect(within(row('demo-api')).queryByRole('button')).toBeNull()
+    expect(document.querySelector('[data-review="demo-api"]')).toBeNull()
   })
 })

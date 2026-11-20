@@ -17,8 +17,8 @@ interface Props {
   items: Items
   sel: Selection
   est: LiveEstimate
-  /** Repo en modo GitHub: la grilla se lee pero no se arma una selección para ejecutar. */
-  locked?: boolean
+  /** Repo gestionado desde una forja (su nombre): la grilla se lee pero no se arma una selección para ejecutar. */
+  lockedBy?: string
 }
 
 interface GridRow {
@@ -62,7 +62,8 @@ const TABS: Array<[Tab, string]> = [
   ['secrets', 'Secretos'],
 ]
 
-export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, locked = false }: Props) {
+export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, lockedBy }: Props) {
+  const locked = lockedBy !== undefined
   const { state, dispatch } = useStore()
   // Sólo con un portfolio real (runner de jobs); en la edición review no hay provider.
   const realRun = !!useContext(PhaseRunnerContext)?.real
@@ -266,7 +267,7 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, locke
             </button>
           ))}
         <span className={styles.selLabel}>
-          {locked ? pool.length + ' en el plan · selección gestionada desde GitHub' : selCount + ' de ' + pool.length + ' seleccionadas'}
+          {locked ? pool.length + ' en el plan · selección gestionada desde ' + lockedBy : selCount + ' de ' + pool.length + ' seleccionadas'}
         </span>
         {!locked && realRun && tab === 'code' && (
           <span className={styles.unitNote}>se corrige por archivo y severidad: elegir un hallazgo incluye los demás del mismo par</span>

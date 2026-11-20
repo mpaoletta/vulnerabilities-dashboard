@@ -67,10 +67,10 @@ export function Header({
         <button type="button" className={styles.secondary} data-variant="source" onClick={onOpenConnection}>
           {sourceLabel}
         </button>
-        <button type="button" className={styles.secondary} data-variant="guide" onClick={onStartGuide}>
+        <button type="button" className={styles.secondary} data-variant="guide" onClick={onStartGuide} disabled={repositoryCount === 0}>
           Ver guía
         </button>
-        <button type="button" className={styles.primary} onClick={onStartKiosk}>
+        <button type="button" className={styles.primary} onClick={onStartKiosk} disabled={repositoryCount === 0}>
           Modo demo
         </button>
         <button type="button" className={styles.secondary} onClick={onToggleTheme}>

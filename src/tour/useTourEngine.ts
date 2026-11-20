@@ -181,6 +181,7 @@ export function useTourEngine(store: Store, data: Dataset): TourEngine {
     }
 
     const start = (kiosk: boolean) => {
+      if (!steps.length) return // portfolio vacío: no hay nada que recorrer
       startedAt = Date.now()
       patch({ on: true, kiosk, i: 0, paused: !kiosk, elapsed: 0, idleSince: null, spot: null, bubble: null })
       apply(0, true)

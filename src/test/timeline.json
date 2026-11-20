@@ -1,0 +1,85 @@
+{
+ "slug": "demo-api",
+ "points": [
+  {
+   "runKey": "review-20261119T201321Z",
+   "phase": "review",
+   "status": "succeeded",
+   "at": "2026-11-19T20:35:32Z",
+   "commitSha": "d461040878a007e3de70cc6b125bf1b62e46feb1",
+   "branch": "sbom/fix-20261119-201321",
+   "vulnerabilities": {
+    "dependencies": 124,
+    "code": 13,
+    "secrets": 2,
+    "secretsActive": 2
+   },
+   "compile": "failed",
+   "tests": null
+  },
+  {
+   "runKey": "review-20261119T204810Z",
+   "phase": "review",
+   "status": "succeeded",
+   "at": "2026-11-19T21:11:48Z",
+   "commitSha": "5508b2bfa9c5cd2e360603fd8f50aa89882b181b",
+   "branch": "sbom/fix-20261119-204809",
+   "vulnerabilities": {
+    "dependencies": 124,
+    "code": 13,
+    "secrets": 2,
+    "secretsActive": 2
+   },
+   "compile": "passed",
+   "tests": "passed"
+  },
+  {
+   "runKey": "review-20261119T211930Z",
+   "phase": "review",
+   "status": "succeeded",
+   "at": "2026-11-19T21:42:43Z",
+   "commitSha": "fe0d6a32c7a67d239d3939206b3abc60cd2ab993",
+   "branch": "sbom/fix-20261119-211929",
+   "vulnerabilities": {
+    "dependencies": 124,
+    "code": 13,
+    "secrets": 2,
+    "secretsActive": 2
+   },
+   "compile": "passed",
+   "tests": "passed"
+  },
+  {
+   "runKey": "review-20261119T215033Z",
+   "phase": "review",
+   "status": "succeeded",
+   "at": "2026-11-19T22:13:25Z",
+   "commitSha": "c93dde31fd11dd6da0e7dfb8eff816e4e295e0c4",
+   "branch": "sbom/fix-20261119-215032",
+   "vulnerabilities": {
+    "dependencies": 124,
+    "code": 13,
+    "secrets": 2,
+    "secretsActive": 2
+   },
+   "compile": "passed",
+   "tests": "passed"
+  },
+  {
+   "runKey": "fixdeps-20261119T221327Z",
+   "phase": "fixdeps",
+   "status": "failed",
+   "at": "2026-11-19T22:29:46Z",
+   "commitSha": "8b3e9f08cf4aea00f44c0386404026b585407c95",
+   "branch": "fixdeps-20261119-221327",
+   "vulnerabilities": {
+    "dependencies": 88,
+    "code": 13,
+    "secrets": 2,
+    "secretsActive": 2
+   },
+   "compile": "passed",
+   "tests": "failed"
+  }
+ ]
+}

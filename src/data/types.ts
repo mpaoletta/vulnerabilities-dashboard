@@ -117,8 +117,8 @@ export interface FleetRepository {
   /** Resultado de la última ejecución terminal de cada fase de fix, según sus propios veredictos. */
   lastRun?: Partial<Record<FixPhaseKey, PhaseLastRun | null>>
   /**
-   * Modo de entrega del último review. `'github'`: el repo se gestiona desde GitHub Actions y
-   * el dashboard lo muestra en sólo lectura. Ausente en los repos de CLI/worker.
+   * Modo de entrega del último review. `'github'` / `'gitlab'`: el repo se gestiona desde el CI
+   * de esa forja y el dashboard lo muestra en sólo lectura (`domain/delivery.ts`). Ausente en los repos de CLI/worker.
    */
   deliveryMode?: string | null
 }
@@ -428,4 +428,29 @@ export interface UnreviewedRepository {
   /** Workers en línea que lo tienen clonado. */
   workers: Array<{ workerId: string; hostname?: string | null }>
   activeJob: { id: string; status: JobStatus; phases: PhaseKey[]; hostname?: string | null } | null
+}
+
+// --- Timeline del repositorio (`…/repositories/{slug}/timeline`, add-vulnerability-timeline) ---
+
+/** Resultado medido por una ejecución; `null` = no lo evaluó. */
+export type TimelineStatus = 'passed' | 'failed' | null
+
+/** Lo que midió una ejecución de review o de corrección que publicó reporte. */
+export interface TimelinePoint {
+  runKey: string
+  phase: PhaseKey | string
+  status: string
+  /** Cuándo terminó la ejecución (ISO 8601). */
+  at: string
+  commitSha?: string | null
+  branch?: string | null
+  vulnerabilities: { dependencies: number; code: number; secrets: number; secretsActive: number }
+  compile: TimelineStatus
+  tests: TimelineStatus
+}
+
+export interface RepositoryTimeline {
+  slug: string
+  /** De más viejo a más nuevo. */
+  points: TimelinePoint[]
 }

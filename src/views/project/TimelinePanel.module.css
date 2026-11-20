@@ -1,0 +1,281 @@
+.panel {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.message {
+  margin: 0;
+  font-size: 13px;
+  color: var(--fg3);
+}
+
+/* Reserva el alto del gráfico para que la vista no salte al llegar los datos. */
+.loading {
+  height: 268px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+  color: var(--fg3);
+}
+
+.chart {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-rows: 220px 18px;
+  column-gap: 8px;
+  row-gap: 6px;
+  /* lugar para los glifos de las marcas, que sobresalen por arriba */
+  padding-top: 16px;
+}
+
+.yAxis {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: flex-end;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg3);
+  line-height: 1;
+}
+
+.yAxis span:first-child {
+  transform: translateY(-50%);
+}
+
+.yAxis span:last-child {
+  transform: translateY(50%);
+}
+
+.plot {
+  position: relative;
+  min-width: 0;
+}
+
+.svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+
+/* Separación de 2px entre capas con el color de la superficie. */
+.area {
+  stroke: var(--card);
+  stroke-width: 2;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+
+.grid {
+  stroke: var(--line);
+  stroke-width: 1;
+  stroke-dasharray: 2 4;
+  vector-effect: non-scaling-stroke;
+}
+
+.baseline {
+  stroke: var(--line);
+  stroke-width: 1;
+  vector-effect: non-scaling-stroke;
+}
+
+.dot {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px 0 0 -4px;
+  border-radius: 50%;
+  background: var(--fg);
+  box-shadow: 0 0 0 2px var(--card);
+  pointer-events: none;
+}
+
+/* Marca vertical de alto completo: sólida = corregida, punteada = rota (no depende sólo del color). */
+.event {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 0;
+  border-left: 2px solid;
+  margin-left: -1px;
+  pointer-events: none;
+}
+
+.event.broken {
+  border-left-style: dashed;
+}
+
+.event b {
+  position: absolute;
+  top: -16px;
+  left: -9px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #fff;
+  font-size: 10px;
+  line-height: 1;
+}
+
+.crosshair {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  margin-left: -0.5px;
+  background: var(--fg3);
+  pointer-events: none;
+}
+
+.hit {
+  position: absolute;
+  top: -16px;
+  bottom: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: default;
+}
+
+.hit:focus-visible {
+  outline-offset: -2px;
+}
+
+.xAxis {
+  grid-column: 2;
+  position: relative;
+  font-size: 10.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg3);
+}
+
+.xAxis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+
+.detail {
+  position: absolute;
+  top: 4px;
+  z-index: 2;
+  min-width: 210px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 14%);
+  font-size: 12px;
+  pointer-events: none;
+}
+
+.detailTitle {
+  font-size: 13px;
+}
+
+.detailMeta {
+  color: var(--fg3);
+  font-size: 11px;
+}
+
+.detailEvent {
+  font-weight: 700;
+}
+
+.detailEvent span {
+  color: var(--fg);
+}
+
+.detailRows {
+  margin: 4px 0 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.detailRows div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.detailRows dt {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--fg3);
+}
+
+.detailRows dt i,
+.legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex: none;
+}
+
+.detailRows dd {
+  margin: 0;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.detailRows small {
+  font-weight: 400;
+  color: var(--fg3);
+}
+
+.detailTotal {
+  border-top: 1px solid var(--line);
+  padding-top: 3px;
+  margin-bottom: 3px;
+}
+
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 11.5px;
+  color: var(--fg3);
+}
+
+.legend > span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.legend b {
+  color: var(--fg);
+  font-variant-numeric: tabular-nums;
+}
+
+.legendMarks {
+  margin-left: auto;
+  gap: 18px !important;
+}
+
+.legendMarks em {
+  font-style: normal;
+  font-weight: 700;
+  margin-right: 4px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}

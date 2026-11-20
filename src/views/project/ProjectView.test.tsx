@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderApp } from '../../test/renderApp'
 import { renderTenantApp, resetTenantApp } from '../../test/renderTenantApp'
+import { tenantDataset } from '../../test/tenantDataset'
 import { itemsFor } from '../../domain/items'
 import { demoDataset } from '../../test/dataset'
 import App from '../../app/App'
@@ -213,5 +214,69 @@ describe('Proyecto de un repo en modo GitHub', () => {
     expect(c.notice).toBeNull()
     expect(within(group('bulk')).getAllByRole('button').length).toBeGreaterThan(0)
     expect(within(group('grid')).getAllByRole('checkbox').some((b) => !(b as HTMLButtonElement).disabled)).toBe(true)
+  })
+})
+
+// Modo de entrega GitLab (add-gitlab-delivery-mode): la misma sólo lectura, con los textos de GitLab.
+describe('Proyecto de un repo en modo GitLab', () => {
+  afterEach(resetTenantApp)
+
+  const gitlabDataset = () => {
+    const data = tenantDataset()
+    data.fleet.repositories.find((r) => r.slug === 'demo-api')!.deliveryMode = 'gitlab'
+    return data
+  }
+
+  it('es de sólo lectura: sin review, sin ejecución y con el aviso de GitLab', async () => {
+    const { fetchMock } = await renderTenantApp('#/repo/demo-api', gitlabDataset())
+    expect(screen.queryByRole('button', { name: 'Re-ejecutar review' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Ejecutar/ })).toBeNull()
+    expect(screen.queryByText('Fases de remediación')).toBeNull()
+    expect(within(estimatePanel()).queryByRole('button')).toBeNull()
+    const notice = document.querySelector('[data-managed="gitlab"]')
+    expect(notice).toHaveTextContent('el repositorio se gestiona desde GitLab')
+    expect(notice).toHaveTextContent('merge request')
+    expect(notice).toHaveTextContent('GitLab CI')
+    expect(document.querySelector('[data-managed="github"]')).toBeNull()
+    expect(group('bulk')).toHaveTextContent('selección gestionada desde GitLab')
+    for (const box of within(group('grid')).getAllByRole('checkbox')) expect(box).toBeDisabled()
+    expect(document.querySelector('[data-tour="hero"]')).not.toBeNull()
+    expect(fetchMock.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === 'POST')).toHaveLength(0)
+  })
+
+  it('el otro repo del mismo dataset conserva sus controles', async () => {
+    await renderTenantApp('#/repo/legacy-web', gitlabDataset())
+    expect(screen.getByRole('button', { name: 'Re-ejecutar review' })).toBeEnabled()
+    expect(screen.getByText('Fases de remediación')).toBeInTheDocument()
+    expect(document.querySelector('[data-managed]')).toBeNull()
+  })
+})
+
+describe('Evolución de vulnerabilidades en Proyecto', () => {
+  afterEach(resetTenantApp)
+
+  const timelineCalls = (fetchMock: { mock: { calls: unknown[][] } }) =>
+    fetchMock.mock.calls.filter(([url]) => String(url).endsWith('/timeline'))
+
+  it('con un portfolio conectado se pide y se muestra, también en un repo en modo GitHub', async () => {
+    const { fetchMock } = await renderTenantApp('#/repo/demo-api')
+    expect(screen.getByText('Evolución de vulnerabilidades')).toBeInTheDocument()
+    expect(document.querySelector('[data-managed="github"]')).not.toBeNull()
+    expect(timelineCalls(fetchMock)).toHaveLength(1)
+    expect(String(timelineCalls(fetchMock)[0][0])).toContain('/repositories/demo-api/timeline')
+  })
+
+  it('en un repo operable convive con la grilla y las fases', async () => {
+    await renderTenantApp('#/repo/legacy-web')
+    expect(screen.getByText('Evolución de vulnerabilidades')).toBeInTheDocument()
+    expect(screen.getByText('Selección de vulnerabilidades a reparar')).toBeInTheDocument()
+  })
+
+  it('en la demo no está ni se pide', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await renderApp('#/repo/' + SLUG)
+    expect(screen.queryByText('Evolución de vulnerabilidades')).not.toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
   })
 })

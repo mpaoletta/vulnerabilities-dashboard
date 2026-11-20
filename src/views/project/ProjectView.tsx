@@ -10,7 +10,7 @@ import { SectionLabel } from '../../components/SectionLabel'
 import { useConnection } from '../../data/connection'
 import { useDataset } from '../../data/context'
 import type { FleetRepository } from '../../data/types'
-import { GITHUB_MANAGED_MSG, isGithubManaged } from '../../domain/delivery'
+import { managedForge } from '../../domain/delivery'
 import { estimate } from '../../domain/estimate'
 import { dec, donut, n, t, typeBg, typeFg } from '../../domain/format'
 import { itemsFor } from '../../domain/items'
@@ -20,6 +20,7 @@ import { PhaseCards } from './PhaseCards'
 import { PullRequestsPanel } from './PullRequestsPanel'
 import { RunAllButton } from './RunAllButton'
 import { SelectionGrid } from './SelectionGrid'
+import { TimelinePanel } from './TimelinePanel'
 import styles from './ProjectView.module.css'
 
 const blockName = (b: unknown) =>
@@ -36,8 +37,9 @@ export function ProjectView({ slug }: { slug: string }) {
   const R = D.fleet.repositories
   const row = R.find((r) => r.slug === slug)!
   const d = D.repositories[slug]
-  // Modo de entrega GitHub: sólo lectura por repo, en runtime (READONLY es global y de build).
-  const managed = isGithubManaged(row)
+  // Modo de entrega GitHub o GitLab: sólo lectura por repo, en runtime (READONLY es global y de build).
+  const forge = managedForge(row.deliveryMode)
+  const managed = forge !== null
   const items = itemsFor(d)
   const sel = selectionFor(state, slug, items)
   const est = useMemo(() => estimate(row, items, D.meta.estimationModel, sel), [row, items, D.meta.estimationModel, sel])
@@ -161,12 +163,12 @@ export function ProjectView({ slug }: { slug: string }) {
       {/* add-worker-triggered-review: sólo con un portfolio real (el contexto es null en la demo). */}
       {reviews && !managed && <ReviewControls runner={reviews} slug={slug} rerun />}
 
-      {managed && (
-        <div role="note" data-managed="github" className={styles.managed}>
-          <span className={styles.managedTag}>GitHub</span>
+      {forge && (
+        <div role="note" data-managed={forge.mode} className={styles.managed}>
+          <span className={styles.managedTag}>{forge.label}</span>
           <span>
-            Sólo lectura: {GITHUB_MANAGED_MSG}. El review, las correcciones y el pull request los dispara cada push a la rama
-            configurada, en GitHub Actions; desde acá no se ejecutan reviews ni remediaciones.
+            Sólo lectura: {forge.reason}. El review, las correcciones y el {forge.request} los dispara cada push a la rama
+            configurada, en {forge.ci}; desde acá no se ejecutan reviews ni remediaciones.
           </span>
         </div>
       )}
@@ -299,17 +301,23 @@ export function ProjectView({ slug }: { slug: string }) {
         </Card>
       </section>
 
+      {/* Evolución histórica (add-vulnerability-timeline): sólo lectura, así que también va en la
+          edición review y en repos gestionados por una forja. La demo no tiene historia. */}
+      {D.meta.source === 'database' && connection && (
+        <TimelinePanel key={slug} slug={slug} connection={connection} version={D.meta.generatedAt} />
+      )}
+
       <div className={styles.h2Row}>
         <h2 className={styles.h2}>{managed ? 'Vulnerabilidades a reparar' : 'Selección de vulnerabilidades a reparar'}</h2>
         <span className={styles.h2Sub}>
-          {managed
-            ? 'la selección la define el ciclo de GitHub; unidades, tiempo y costo son los del plan completo'
+          {forge
+            ? 'la selección la define el ciclo de ' + forge.label + '; unidades, tiempo y costo son los del plan completo'
             : 'cada cambio recalcula unidades de trabajo, tiempo y costo'}
         </span>
       </div>
 
       <section className={styles.work}>
-        <SelectionGrid slug={slug} row={row} detail={d} items={items} sel={sel} est={est} locked={managed} />
+        <SelectionGrid slug={slug} row={row} detail={d} items={items} sel={sel} est={est} lockedBy={forge?.label} />
         <EstimatePanel
           row={row}
           items={items}
@@ -319,11 +327,11 @@ export function ProjectView({ slug }: { slug: string }) {
         />
       </section>
 
-      {/* Ejecución de la remediación: no existe en la edición review ni en un repo en modo GitHub. */}
+      {/* Ejecución de la remediación: no existe en la edición review ni en un repo en modo GitHub o GitLab. */}
       {!READONLY && !managed && <PhaseCards slug={slug} row={row} est={est} totalVulns={totalVulns} clean={clean} />}
 
       {/* Gates de PR (add-github-pr-gate): sólo con un portfolio real conectado. Es lectura y
-          aprobación de gates, no remediación: sigue visible en un repo en modo GitHub. */}
+          aprobación de gates, no remediación: sigue visible en un repo en modo GitHub o GitLab. */}
       {!READONLY && D.meta.source === 'database' && connection && <PullRequestsPanel slug={slug} connection={connection} />}
     </main>
   )
