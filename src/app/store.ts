@@ -15,6 +15,8 @@ export interface PortfolioState {
   fSize: string
   fLang: string
   fStage: string
+  /** Sólo repositorios con alertas abiertas del monitor (portfolio conectado). */
+  fAlerts: boolean
   sortK: string
   /** 1 ascendente, -1 descendente. */
   sortD: 1 | -1
@@ -92,7 +94,7 @@ export function initialState(storage: Pick<Storage, 'getItem'> | null = safeStor
   }
   return {
     theme,
-    portfolio: { q: '', fType: 'todos', fSize: 'todos', fLang: 'todos', fStage: 'todos', sortK: 'linesOfCode', sortD: -1 },
+    portfolio: { q: '', fType: 'todos', fSize: 'todos', fLang: 'todos', fStage: 'todos', fAlerts: false, sortK: 'linesOfCode', sortD: -1 },
     tab: 'deps',
     sel: {},
     open: {},

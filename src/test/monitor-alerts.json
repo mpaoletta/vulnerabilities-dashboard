@@ -1,0 +1,115 @@
+[
+  {
+    "id": "4c7e0697-584c-4917-a8e0-c6954b432e04",
+    "repository": "payments-api",
+    "purl": "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1",
+    "package": "org.apache.logging.log4j:log4j-core",
+    "version": "2.14.1",
+    "direct": false,
+    "vulnerabilityId": "CVE-2021-44228",
+    "aliases": [
+      "GHSA-jfh8-c2jp-5v3q"
+    ],
+    "severity": "CRITICAL",
+    "knownExploited": true,
+    "urgent": true,
+    "fixedVersion": "2.15.0",
+    "title": "log4j-core: Remote code execution (Log4Shell)",
+    "url": "https://avd.aquasec.com/nvd/cve-2021-44228",
+    "sources": [
+      "osv",
+      "trivy"
+    ],
+    "status": "open",
+    "closeReason": null,
+    "openedAt": "2026-11-24T15:49:51.224330Z",
+    "closedAt": null,
+    "issue": null
+  },
+  {
+    "id": "0c31656b-ae11-4416-9135-177b518a882d",
+    "repository": "complaints-api",
+    "purl": "pkg:npm/lodash@4.17.21",
+    "package": "lodash",
+    "version": "4.17.21",
+    "direct": false,
+    "vulnerabilityId": "CVE-2026-4800",
+    "aliases": [
+      "GHSA-xxjr-mmjv-4gpg"
+    ],
+    "severity": "HIGH",
+    "knownExploited": false,
+    "urgent": false,
+    "fixedVersion": "4.18.0",
+    "title": "lodash: prototype pollution in _.merge",
+    "url": "https://avd.aquasec.com/nvd/cve-2026-4800",
+    "sources": [
+      "osv",
+      "trivy"
+    ],
+    "status": "open",
+    "closeReason": null,
+    "openedAt": "2026-11-24T15:49:51.224330Z",
+    "closedAt": null,
+    "issue": {
+      "state": "open",
+      "url": "https://gitlab.example/acme/complaints-api/-/issues/41",
+      "number": 41
+    }
+  },
+  {
+    "id": "7d1663ab-51c2-42ec-91b7-fdf6f05f1eae",
+    "repository": "payments-api",
+    "purl": "pkg:npm/lodash@4.17.21",
+    "package": "lodash",
+    "version": "4.17.21",
+    "direct": true,
+    "vulnerabilityId": "CVE-2026-4800",
+    "aliases": [
+      "GHSA-xxjr-mmjv-4gpg"
+    ],
+    "severity": "HIGH",
+    "knownExploited": false,
+    "urgent": false,
+    "fixedVersion": "4.18.0",
+    "title": "lodash: prototype pollution in _.merge",
+    "url": "https://avd.aquasec.com/nvd/cve-2026-4800",
+    "sources": [
+      "osv",
+      "trivy"
+    ],
+    "status": "open",
+    "closeReason": null,
+    "openedAt": "2026-11-24T15:49:51.224330Z",
+    "closedAt": null,
+    "issue": null
+  },
+  {
+    "id": "76a505b7-4b4a-4263-8f8f-6a6478401ad5",
+    "repository": "complaints-api",
+    "purl": "pkg:npm/express@4.17.1",
+    "package": "express",
+    "version": "4.17.1",
+    "direct": true,
+    "vulnerabilityId": "CVE-2024-29041",
+    "aliases": [],
+    "severity": "MEDIUM",
+    "knownExploited": false,
+    "urgent": false,
+    "fixedVersion": "4.19.2",
+    "title": "express: open redirect",
+    "url": "https://avd.aquasec.com/nvd/cve-2024-29041",
+    "sources": [
+      "trivy"
+    ],
+    "status": "open",
+    "closeReason": null,
+    "openedAt": "2026-11-24T15:49:51.224330Z",
+    "closedAt": null,
+    "issue": {
+      "state": "open",
+      "url": "https://gitlab.example/acme/complaints-api/-/issues/42",
+      "number": 42
+    }
+  }
+]

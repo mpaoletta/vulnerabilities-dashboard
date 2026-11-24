@@ -1,0 +1,11 @@
+{
+  "lastFullScan": null,
+  "lastFastScan": null,
+  "stale": false,
+  "intervalSeconds": null,
+  "components": 0,
+  "repositoriesWithoutInventory": 0,
+  "openAlerts": 0,
+  "urgentAlerts": 0,
+  "repositories": []
+}

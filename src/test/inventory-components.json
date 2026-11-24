@@ -1,0 +1,32 @@
+[
+  {
+    "purl": "pkg:npm/lodash@4.17.21",
+    "ecosystem": "npm",
+    "name": "lodash",
+    "version": "4.17.21",
+    "vulnerabilities": 1,
+    "repositories": [
+      {
+        "slug": "complaints-api",
+        "direct": false
+      },
+      {
+        "slug": "payments-api",
+        "direct": true
+      }
+    ]
+  },
+  {
+    "purl": "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1",
+    "ecosystem": "maven",
+    "name": "org.apache.logging.log4j:log4j-core",
+    "version": "2.14.1",
+    "vulnerabilities": 1,
+    "repositories": [
+      {
+        "slug": "payments-api",
+        "direct": false
+      }
+    ]
+  }
+]

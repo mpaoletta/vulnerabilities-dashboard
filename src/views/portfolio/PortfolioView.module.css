@@ -292,3 +292,167 @@
   font-size: 12.5px;
   color: var(--fg2);
 }
+
+/* Monitoreo continuo de CVEs (add-portfolio-cve-monitoring) */
+.monitor,
+.packages {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.monitorFacts {
+  display: flex;
+  gap: 28px;
+  flex-wrap: wrap;
+}
+
+.monitorFact {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.monitorK {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  color: var(--fg3);
+}
+
+.monitorV {
+  font-size: 24px;
+  font-weight: 300;
+  line-height: 1;
+  letter-spacing: -0.02em;
+}
+
+.monitorHot {
+  font-weight: 700;
+  color: var(--red);
+}
+
+.monitorStale {
+  padding: 10px 14px;
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--bordo);
+  border-radius: 6px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--fg);
+}
+
+.monitorText {
+  margin: 0;
+  font-size: 12.5px;
+  color: var(--fg2);
+}
+
+/* Columna y filtro de alertas en la tabla */
+.check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.alerts {
+  white-space: nowrap;
+}
+
+.alertsCell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.alertsCount {
+  font-weight: 700;
+}
+
+.urgentTag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: var(--red);
+}
+
+.table tbody tr.urgentRow {
+  box-shadow: inset 3px 0 0 var(--bordo);
+}
+
+/* Búsqueda de paquetes */
+.packagesForm {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.packagesForm .search {
+  width: 320px;
+}
+
+.packagesBtn {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 12px;
+  background: var(--fg);
+  color: var(--bg);
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.packagesBtn:disabled {
+  background: var(--line2);
+  color: var(--fg3);
+  cursor: default;
+}
+
+.packagesList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.packagesItem {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 0;
+  border-top: 1px solid var(--line2);
+  font-size: 12.5px;
+}
+
+.packagesName {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.packagesVersion {
+  font-family: var(--mono);
+  font-size: 12px;
+  font-weight: 400;
+}
+
+.packagesRepos {
+  display: flex;
+  gap: 14px;
+  flex-wrap: wrap;
+  margin-left: auto;
+}
+
+.packagesRepo {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-weight: 600;
+}

@@ -1,8 +1,19 @@
-import { act, screen, within } from '@testing-library/react'
+import { act, cleanup, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import type { MonitorStatus } from '../../data/types'
+import { whenLabel } from '../../domain/timeline'
+import {
+  FORGE,
+  OPERABLE,
+  inventoryComponents,
+  monitorAlerts,
+  monitorDataset,
+  monitorStatus,
+  monitorStatusEmpty,
+} from '../../test/monitorFixtures'
 import { renderApp } from '../../test/renderApp'
-import { renderTenantApp, resetTenantApp } from '../../test/renderTenantApp'
+import { renderTenantApp, resetTenantApp, type MonitorMock } from '../../test/renderTenantApp'
 import { tenantDataset } from '../../test/tenantDataset'
 
 const bodyRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
@@ -125,5 +136,244 @@ describe('Portfolio con un repo en modo GitLab', () => {
     expect(document.querySelectorAll('[data-managed]')).toHaveLength(1)
     expect(within(row('demo-api')).queryByRole('button')).toBeNull()
     expect(document.querySelector('[data-review="demo-api"]')).toBeNull()
+  })
+})
+
+// Monitoreo continuo de CVEs (add-portfolio-cve-monitoring). Los fixtures son respuestas reales de
+// la API: `payments-api` tiene 2 alertas (1 urgente) y `complaints-api` 2, ninguna urgente.
+describe('Monitoreo continuo en el Portfolio', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+    resetTenantApp()
+  })
+
+  /** 3 h después de la última pasada completa del fixture (`2026-11-24T12:49:51Z`). */
+  const NOW = new Date('2026-11-24T15:52:00Z')
+  const FULL_AT = monitorStatus().lastFullScan!.completedAt
+
+  async function renderMonitor(monitor: MonitorMock = { status: monitorStatus() }) {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(NOW)
+    return renderTenantApp('#/dashboard', monitorDataset(), [], [], monitor)
+  }
+  const section = () => document.querySelector('[data-monitor]') as HTMLElement | null
+  const fact = (key: string) => document.querySelector(`[data-monitor-fact="${key}"]`) as HTMLElement
+  const cell = (slug: string) => document.querySelector(`[data-alerts="${slug}"]`) as HTMLElement
+  const row = (slug: string) => document.querySelector(`[data-tour="row-${slug}"]`) as HTMLElement
+  /** Slugs de las filas, en orden (la primera celda también lleva la etiqueta de la forja). */
+  const order = () => bodyRows().map((r) => r.getAttribute('data-tour')!.replace('row-', ''))
+  const alertsHeader = () => screen.queryByRole('columnheader', { name: /^Alertas/ })
+  const monitorCalls = (fetchMock: { mock: { calls: unknown[][] } }) =>
+    fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => /\/(monitor|inventory)\//.test(url))
+  /** `complaints-api` sin alertas: sólo `payments-api` las tiene. */
+  const onlyOperable = (patch: Partial<MonitorStatus> = {}) =>
+    monitorStatus({
+      ...patch,
+      repositories: monitorStatus().repositories.map((r) =>
+        r.slug === FORGE ? { ...r, openAlerts: 0, urgentAlerts: 0, maxSeverity: null } : r,
+      ),
+    })
+
+  it('monitor al día: última pasada relativa, alertas abiertas y urgentes, sin aviso de atraso', async () => {
+    const { fetchMock } = await renderMonitor()
+    expect(section()).toHaveAttribute('data-monitor', 'ok')
+    expect(fact('last-full')).toHaveTextContent('hace 3 h')
+    expect(fact('last-full')).toHaveAttribute('title', whenLabel(FULL_AT))
+    expect(fact('open')).toHaveTextContent(/^Alertas abiertas4$/)
+    expect(fact('urgent')).toHaveTextContent(/^Urgentes1$/)
+    expect(document.querySelector('[data-monitor-stale]')).toBeNull()
+    expect(document.querySelector('[data-monitor-inactive]')).toBeNull()
+    expect(monitorCalls(fetchMock)).toEqual([expect.stringMatching(/\/v1\/tenants\/acme\/monitor\/status$/)])
+  })
+
+  it('muestra los conteos que trae el estado (7 alertas, 2 urgentes)', async () => {
+    await renderMonitor({ status: monitorStatus({ openAlerts: 7, urgentAlerts: 2 }) })
+    expect(fact('open')).toHaveTextContent(/^Alertas abiertas7$/)
+    expect(fact('urgent')).toHaveTextContent(/^Urgentes2$/)
+  })
+
+  it('monitor atrasado: aviso visible con la fecha de la última pasada completa', async () => {
+    await renderMonitor({ status: monitorStatus({ stale: true }) })
+    expect(section()).toHaveAttribute('data-monitor', 'stale')
+    const warning = document.querySelector('[data-monitor-stale]')
+    expect(warning).toHaveTextContent('El monitor está atrasado')
+    // `textContent` y no `toHaveTextContent`: la fecha local lleva espacios duros.
+    expect(warning?.textContent).toContain(whenLabel(FULL_AT))
+    // los conteos siguen a la vista
+    expect(fact('open')).toHaveTextContent('4')
+  })
+
+  it('monitoreo sin activar: lo indica y no muestra conteos ni la columna de alertas', async () => {
+    await renderMonitor({ status: monitorStatusEmpty() })
+    expect(section()).toHaveAttribute('data-monitor', 'inactive')
+    expect(document.querySelector('[data-monitor-inactive]')).toHaveTextContent('El monitoreo continuo no está activo')
+    expect(document.querySelector('[data-monitor-fact]')).toBeNull()
+    expect(section()).not.toHaveTextContent(/\d/)
+    expect(alertsHeader()).toBeNull()
+    expect(screen.queryByLabelText('Con alertas')).toBeNull()
+    expect(screen.getByText('2 de 2 repositorios')).toBeInTheDocument()
+  })
+
+  it('repositorios sin inventario: dice cuántos son', async () => {
+    await renderMonitor()
+    expect(document.querySelector('[data-monitor-pending]')).toHaveTextContent('1 repositorio todavía no publicó su inventario')
+    cleanup()
+    await renderMonitor({ status: monitorStatus({ repositoriesWithoutInventory: 4 }) })
+    expect(document.querySelector('[data-monitor-pending]')).toHaveTextContent(
+      '4 repositorios todavía no publicaron su inventario',
+    )
+    cleanup()
+    await renderMonitor({ status: monitorStatus({ repositoriesWithoutInventory: 0 }) })
+    expect(document.querySelector('[data-monitor-pending]')).toBeNull()
+  })
+
+  it('columna de alertas: cantidad, severidad máxima y destaque de urgencia', async () => {
+    await renderMonitor()
+    expect(alertsHeader()).toBeInTheDocument()
+    expect(cell(OPERABLE)).toHaveTextContent(/^2Critical1 urgente$/)
+    expect(row(OPERABLE)).toHaveAttribute('data-urgent', 'true')
+    expect(cell(FORGE)).toHaveTextContent(/^2High$/)
+    expect(row(FORGE)).not.toHaveAttribute('data-urgent')
+  })
+
+  it('un repositorio con 3 alertas, 1 urgente, muestra 3 y el destaque; uno sin alertas, la celda vacía', async () => {
+    const status = onlyOperable()
+    status.repositories.find((r) => r.slug === OPERABLE)!.openAlerts = 3
+    await renderMonitor({ status })
+    expect(cell(OPERABLE)).toHaveTextContent(/^3Critical1 urgente$/)
+    expect(row(OPERABLE)).toHaveAttribute('data-urgent', 'true')
+    expect(cell(FORGE)).toBeEmptyDOMElement()
+    expect(row(FORGE)).not.toHaveAttribute('data-urgent')
+  })
+
+  it('un repositorio que el estado no trae muestra la celda vacía', async () => {
+    await renderMonitor({ status: monitorStatus({ repositories: monitorStatus().repositories.filter((r) => r.slug !== FORGE) }) })
+    expect(cell(FORGE)).toBeEmptyDOMElement()
+    expect(cell(OPERABLE)).toHaveTextContent('2')
+  })
+
+  it('orden por Alertas: primero los que más tienen, y al revés con el segundo click', async () => {
+    await renderMonitor({ status: onlyOperable() })
+    const user = userEvent.setup()
+    await user.click(alertsHeader()!)
+    expect(alertsHeader()).toHaveTextContent('Alertas ↓')
+    expect(alertsHeader()).toHaveAttribute('aria-sort', 'descending')
+    expect(order()).toEqual([OPERABLE, FORGE])
+    await user.click(alertsHeader()!)
+    expect(alertsHeader()).toHaveTextContent('Alertas ↑')
+    expect(order()).toEqual([FORGE, OPERABLE])
+  })
+
+  it('a igual cantidad de alertas, primero el que tiene urgentes', async () => {
+    await renderMonitor()
+    await userEvent.setup().click(alertsHeader()!)
+    expect(order()).toEqual([OPERABLE, FORGE])
+  })
+
+  it('filtro «Con alertas»: sólo los repositorios con al menos 1 alerta abierta', async () => {
+    await renderMonitor({ status: onlyOperable() })
+    const user = userEvent.setup()
+    expect(order()).toHaveLength(2)
+    await user.click(screen.getByLabelText('Con alertas'))
+    expect(order()).toEqual([OPERABLE])
+    expect(screen.getByText('1 de 2 repositorios')).toBeInTheDocument()
+    await user.click(screen.getByLabelText('Con alertas'))
+    expect(order()).toHaveLength(2)
+  })
+
+  it.each([
+    ['responde con error', { status: 'error' } as MonitorMock],
+    ['no existe en la API', {} as MonitorMock],
+  ])('si el estado del monitor %s, el portfolio se muestra completo sin alertas ni estado', async (_case, monitor) => {
+    const { fetchMock } = await renderMonitor(monitor)
+    expect(monitorCalls(fetchMock)).toHaveLength(1)
+    expect(section()).toBeNull()
+    expect(alertsHeader()).toBeNull()
+    expect(document.querySelector('[data-alerts]')).toBeNull()
+    expect(screen.queryByLabelText('Con alertas')).toBeNull()
+    expect(document.querySelector('[data-tour="kpis"]')).not.toBeNull()
+    expect(order().sort()).toEqual([FORGE, OPERABLE])
+    expect(screen.getByText('2 de 2 repositorios')).toBeInTheDocument()
+    expect(within(row(FORGE)).getByText('GitLab')).toBeInTheDocument()
+  })
+
+  it('la demo no pide nada al monitor ni al inventario y no muestra nada de esto', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await renderApp()
+    await act(async () => {})
+    expect(monitorCalls(fetchMock)).toEqual([])
+    expect(fetchMock).not.toHaveBeenCalled()
+    expect(section()).toBeNull()
+    expect(alertsHeader()).toBeNull()
+    expect(screen.queryByLabelText('Con alertas')).toBeNull()
+    expect(screen.queryByLabelText('Buscar paquete')).toBeNull()
+    expect(screen.queryByText('Búsqueda de paquetes')).toBeNull()
+  })
+
+  describe('búsqueda de paquetes', () => {
+    const MONITOR: MonitorMock = { status: monitorStatus(), alerts: monitorAlerts(), components: inventoryComponents() }
+    const item = (purl: string) => document.querySelector(`[data-component="${purl}"]`) as HTMLElement
+    const inventoryCalls = (fetchMock: { mock: { calls: unknown[][] } }) =>
+      monitorCalls(fetchMock).filter((url) => url.includes('/inventory/'))
+
+    async function search(text: string) {
+      const utils = await renderMonitor(MONITOR)
+      const user = userEvent.setup()
+      await user.type(screen.getByLabelText('Buscar paquete'), text + '{Enter}')
+      await act(async () => {})
+      return { ...utils, user }
+    }
+
+    it('paquete en uso: cada versión con sus repositorios, si es directa y sus vulnerabilidades', async () => {
+      const { fetchMock } = await search('lodash')
+      expect(inventoryCalls(fetchMock)).toEqual([expect.stringMatching(/\/v1\/tenants\/acme\/inventory\/components\?q=lodash&limit=100$/)])
+      expect(document.querySelectorAll('[data-component]')).toHaveLength(1)
+      const lodash = item('pkg:npm/lodash@4.17.21')
+      expect(lodash).toHaveTextContent('lodash 4.17.21')
+      expect(lodash).toHaveTextContent('1 vulnerabilidad vigente')
+      const links = within(lodash).getAllByRole('link')
+      expect(links.map((a) => [a.textContent, a.getAttribute('href')])).toEqual([
+        [FORGE, '#/repo/' + FORGE],
+        [OPERABLE, '#/repo/' + OPERABLE],
+      ])
+      expect(links[0].parentElement).toHaveTextContent(FORGE + 'transitiva')
+      expect(links[1].parentElement).toHaveTextContent(OPERABLE + 'directa')
+    })
+
+    it('busca `log4j-core` por parte del nombre y el repositorio enlaza a su vista', async () => {
+      const { user } = await search('log4j-core')
+      const log4j = item('pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1')
+      expect(log4j).toHaveTextContent('org.apache.logging.log4j:log4j-core 2.14.1')
+      expect(log4j).toHaveTextContent('1 vulnerabilidad vigente')
+      window.scrollTo = (() => {}) as typeof window.scrollTo
+      await user.click(within(log4j).getByRole('link', { name: OPERABLE }))
+      await act(async () => {
+        window.dispatchEvent(new HashChangeEvent('hashchange'))
+      })
+      expect(await screen.findByRole('heading', { level: 1, name: OPERABLE })).toBeInTheDocument()
+    })
+
+    it('paquete sin uso: indica que ningún repositorio del portfolio lo usa', async () => {
+      await search('left-pad')
+      expect(document.querySelector('[data-packages-empty]')).toHaveTextContent('Ningún repositorio del portfolio usa «left-pad».')
+      expect(document.querySelector('[data-component]')).toBeNull()
+    })
+
+    it('no busca con menos de 2 caracteres', async () => {
+      const { fetchMock, user } = await search('l')
+      expect(inventoryCalls(fetchMock)).toEqual([])
+      expect(screen.getByRole('button', { name: 'Buscar' })).toBeDisabled()
+      expect(screen.getByText('escribí al menos 2 caracteres')).toBeInTheDocument()
+      await user.type(screen.getByLabelText('Buscar paquete'), 'o')
+      await user.click(screen.getByRole('button', { name: 'Buscar' }))
+      expect(inventoryCalls(fetchMock)).toEqual([expect.stringContaining('?q=lo&')])
+    })
+
+    it('un portfolio conectado sin monitor igual ofrece la búsqueda', async () => {
+      await renderMonitor({ components: inventoryComponents() })
+      expect(section()).toBeNull()
+      expect(screen.getByLabelText('Buscar paquete')).toBeInTheDocument()
+    })
   })
 })

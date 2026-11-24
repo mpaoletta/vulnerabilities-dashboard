@@ -15,6 +15,7 @@ import { estimate } from '../../domain/estimate'
 import { dec, donut, n, t, typeBg, typeFg } from '../../domain/format'
 import { itemsFor } from '../../domain/items'
 import layout from '../shared/layout.module.css'
+import { AlertsPanel } from './AlertsPanel'
 import { EstimatePanel } from './EstimatePanel'
 import { PhaseCards } from './PhaseCards'
 import { PullRequestsPanel } from './PullRequestsPanel'
@@ -171,6 +172,18 @@ export function ProjectView({ slug }: { slug: string }) {
             configurada, en {forge.ci}; desde acá no se ejecutan reviews ni remediaciones.
           </span>
         </div>
+      )}
+
+      {/* Alertas del monitor (add-portfolio-cve-monitoring): lectura, así que también van en la
+          edición review y en un repo gestionado por una forja; ahí sin el control de review. La demo no tiene. */}
+      {D.meta.source === 'database' && connection && (
+        <AlertsPanel
+          slug={slug}
+          connection={connection}
+          version={D.meta.generatedAt}
+          forge={forge}
+          action={reviews && !managed ? <ReviewControls runner={reviews} slug={slug} rerun /> : undefined}
+        />
       )}
 
       <section data-tour="hero" className={styles.hero}>

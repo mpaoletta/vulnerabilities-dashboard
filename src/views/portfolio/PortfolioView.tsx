@@ -8,17 +8,23 @@ import { PhaseRing } from '../../components/PhaseRing'
 import { Pill } from '../../components/Pill'
 import { SectionLabel } from '../../components/SectionLabel'
 import { StackedBar } from '../../components/StackedBar'
+import { useConnection } from '../../data/connection'
 import { useDataset } from '../../data/context'
-import type { FleetRepository } from '../../data/types'
+import type { FleetRepository, RepositoryAlerts } from '../../data/types'
 import { managedForge, type ManagedForge } from '../../domain/delivery'
-import { n, t, typeBg, typeFg, usd } from '../../domain/format'
+import { n, sevBg, sevFg, sevLabel, t, typeBg, typeFg, usd } from '../../domain/format'
+import { alertsBySlug, alertsSortKey, plural } from '../../domain/monitor'
 import { progress } from '../../domain/phases'
+import { MonitorSection } from './MonitorSection'
+import { PackageSearch } from './PackageSearch'
 import { UnreviewedSection } from './UnreviewedSection'
+import { useMonitorStatus } from './useMonitorStatus'
 import layout from '../shared/layout.module.css'
 import styles from './PortfolioView.module.css'
 
 type Align = 'left' | 'right' | 'center'
-const COLS: Array<[key: string, label: string, align: Align]> = [
+type Col = [key: string, label: string, align: Align]
+const COLS: Col[] = [
   ['slug', 'Repositorio', 'left'],
   ['type', 'Tipo', 'left'],
   ['stack', 'Stack', 'left'],
@@ -30,6 +36,9 @@ const COLS: Array<[key: string, label: string, align: Align]> = [
   ['eta', 'Est. fix', 'right'],
   ['prog', 'Progreso', 'center'],
 ]
+/** Alertas abiertas del monitor: sólo con un portfolio conectado y el monitoreo activo. */
+const ALERTS_COL: Col = ['alerts', 'Alertas', 'left']
+const ALERTS_AFTER = 'potential'
 
 const TYPE_COLORS = { A: 'var(--teal)', B: 'var(--red)', 'N/A': 'var(--gray)' }
 const SIZE_COLORS = { L: 'var(--bordo)', M: 'var(--amber)', S: 'var(--fg2)' }
@@ -37,8 +46,10 @@ const STAGE_COLORS = { remediated: 'var(--teal)', 'review-done': 'var(--line)', 
 
 const fixSeconds = (r: FleetRepository) => r.estimate.total.seconds - (r.reviewSeconds || 0)
 
-function sortKey(r: FleetRepository, k: string): string | number {
+function sortKey(r: FleetRepository, k: string, alerts: Map<string, RepositoryAlerts> | null): string | number {
   switch (k) {
+    case 'alerts':
+      return alertsSortKey(alerts?.get(r.slug))
     case 'dv':
       return r.vulnerabilities.dependencies
     case 'cv':
@@ -73,6 +84,16 @@ export function PortfolioView() {
   const { state, dispatch } = useStore()
   const P = state.portfolio
   const R = F.repositories
+  // Monitoreo continuo (add-portfolio-cve-monitoring): sólo con un portfolio conectado; la demo no lo pide.
+  const connection = useConnection()
+  const real = meta.source === 'database' && connection ? connection : null
+  const monitor = useMonitorStatus(real, meta.generatedAt)
+  const alerts = useMemo(() => alertsBySlug(monitor), [monitor])
+  const cols = useMemo(() => {
+    if (!alerts) return COLS
+    const at = COLS.findIndex(([key]) => key === ALERTS_AFTER) + 1
+    return [...COLS.slice(0, at), ALERTS_COL, ...COLS.slice(at)]
+  }, [alerts])
 
   const derived = useMemo(() => {
     const fleetEst = R.reduce((a, r) => a + fixSeconds(r), 0)
@@ -161,10 +182,11 @@ export function PortfolioView() {
       (P.fType === 'todos' || r.type === P.fType) &&
       (P.fSize === 'todos' || r.size === P.fSize) &&
       (P.fLang === 'todos' || r.language === P.fLang) &&
-      (P.fStage === 'todos' || r.demoState.stage === P.fStage),
+      (P.fStage === 'todos' || r.demoState.stage === P.fStage) &&
+      (!alerts || !P.fAlerts || (alerts.get(r.slug)?.openAlerts ?? 0) > 0),
   ).sort((a, b) => {
-    const x = sortKey(a, P.sortK)
-    const y = sortKey(b, P.sortK)
+    const x = sortKey(a, P.sortK, alerts)
+    const y = sortKey(b, P.sortK, alerts)
     return typeof x === 'string' ? x.localeCompare(y as string) * P.sortD : ((x as number) - (y as number)) * P.sortD
   })
 
@@ -194,6 +216,8 @@ export function PortfolioView() {
           <Kpi key={k.label} {...k} />
         ))}
       </section>
+
+      {monitor && <MonitorSection status={monitor} />}
 
       <section className={styles.distros}>
         {distros.map((d) => (
@@ -254,6 +278,8 @@ export function PortfolioView() {
 
       <UnreviewedSection />
 
+      {real && <PackageSearch connection={real} />}
+
       <Card as="section" pad="none" className={styles.tableCard}>
         <div className={styles.toolbar}>
           <input
@@ -278,6 +304,16 @@ export function PortfolioView() {
               ))}
             </select>
           ))}
+          {alerts && (
+            <label className={styles.check}>
+              <input
+                type="checkbox"
+                checked={P.fAlerts}
+                onChange={(e) => dispatch({ type: 'portfolio/set', patch: { fAlerts: e.target.checked } })}
+              />
+              Con alertas
+            </label>
+          )}
           <span className={styles.count}>
             {rows.length} de {R.length} repositorios
           </span>
@@ -286,13 +322,13 @@ export function PortfolioView() {
           <table className={styles.table}>
             <thead>
               <tr>
-                {COLS.map(([key, label, align]) => (
+                {cols.map(([key, label, align]) => (
                   <th
                     key={key}
                     data-tour={'col-' + key}
                     style={{ textAlign: align }}
                     aria-sort={P.sortK === key ? (P.sortD > 0 ? 'ascending' : 'descending') : undefined}
-                    onClick={() => dispatch({ type: 'portfolio/sort', key, textual: align === 'left' })}
+                    onClick={() => dispatch({ type: 'portfolio/sort', key, textual: align === 'left' && key !== ALERTS_COL[0] })}
                   >
                     {label} {P.sortK === key ? (P.sortD > 0 ? '↑' : '↓') : ''}
                   </th>
@@ -303,10 +339,14 @@ export function PortfolioView() {
               {rows.map((r) => {
                 const ringTitle =
                   r.demoState.stage + ' — ' + r.demoState.phases.map((p) => p.phase + ': ' + p.status).join(' · ')
+                const a = alerts?.get(r.slug)
+                const urgent = !!a && a.urgentAlerts > 0
                 return (
                   <tr
                     key={r.slug}
                     data-tour={'row-' + r.slug}
+                    data-urgent={urgent || undefined}
+                    className={urgent ? styles.urgentRow : undefined}
                     tabIndex={0}
                     onClick={() => open(r.slug)}
                     onKeyDown={(e) => {
@@ -354,6 +394,24 @@ export function PortfolioView() {
                     >
                       {r.potential ? n(r.potential) : '—'}
                     </td>
+                    {alerts && (
+                      <td data-alerts={r.slug} className={styles.alerts}>
+                        {a && a.openAlerts > 0 && (
+                          <span
+                            className={styles.alertsCell}
+                            title={plural(a.openAlerts, 'alerta abierta', 'alertas abiertas') + ' del monitor'}
+                          >
+                            <b className={styles.alertsCount}>{n(a.openAlerts)}</b>
+                            <Pill bg={sevBg(a.maxSeverity)} fg={sevFg(a.maxSeverity)}>
+                              {sevLabel(a.maxSeverity)}
+                            </Pill>
+                            {urgent && (
+                              <span className={styles.urgentTag}>{plural(a.urgentAlerts, 'urgente', 'urgentes')}</span>
+                            )}
+                          </span>
+                        )}
+                      </td>
+                    )}
                     <td className={styles.eta}>{t(fixSeconds(r))}</td>
                     <td data-tour={'ring-' + r.slug} className={styles.ringCell}>
                       <PhaseRing phases={r.demoState.phases} label={ringTitle} />

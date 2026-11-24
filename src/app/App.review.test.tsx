@@ -2,7 +2,9 @@
 // `edition` se mockea con un flag mutable para comparar ambas ediciones en el mismo archivo.
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { FORGE, OPERABLE, monitorAlerts, monitorDataset, monitorStatus } from '../test/monitorFixtures'
 import { renderApp } from '../test/renderApp'
+import { renderTenantApp, resetTenantApp } from '../test/renderTenantApp'
 
 const edition = vi.hoisted(() => ({ readonly: true }))
 
@@ -109,5 +111,47 @@ describe('Guía en la edición review', () => {
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(hashes.has('#/remediados')).toBe(false)
     expect([...hashes].some((h) => h.startsWith('#/repo/'))).toBe(true)
+  })
+})
+
+// Monitoreo continuo (add-portfolio-cve-monitoring): son lecturas, así que la edición review las
+// muestra con una key `read`, sin ningún control de ejecución.
+describe('Alertas del monitor en la edición review', () => {
+  afterEach(resetTenantApp)
+
+  const MONITOR = { status: monitorStatus(), alerts: monitorAlerts() }
+  type Calls = { mock: { calls: unknown[][] } }
+  const requests = (f: Calls) => f.mock.calls.map(([url, init]) => ({ url: String(url), init: init as RequestInit | undefined }))
+
+  function expectOnlyReads(f: Calls) {
+    for (const { url, init } of requests(f)) {
+      expect(init?.method ?? 'GET', url).toBe('GET')
+      expect(((init?.headers ?? {}) as Record<string, string>).Authorization, url).toBe('Bearer vk_ab12_secret')
+    }
+  }
+
+  it('el Portfolio muestra el estado del monitor y la columna de alertas', async () => {
+    const { fetchMock } = await renderTenantApp('#/dashboard', monitorDataset(), [], [], MONITOR)
+    expect(document.querySelector('[data-monitor]')).toHaveAttribute('data-monitor', 'ok')
+    expect(document.querySelector('[data-monitor-fact="open"]')).toHaveTextContent('4')
+    expect(document.querySelector('[data-monitor-fact="urgent"]')).toHaveTextContent('1')
+    expect(document.querySelector(`[data-alerts="${OPERABLE}"]`)).toHaveTextContent('2Critical1 urgente')
+    expect(screen.getByLabelText('Buscar paquete')).toBeInTheDocument()
+    expect(requests(fetchMock).some((r) => r.url.endsWith('/monitor/status'))).toBe(true)
+    expect(screen.queryByRole('button', { name: /review/i })).toBeNull()
+    expectOnlyReads(fetchMock)
+  })
+
+  it.each([OPERABLE, FORGE])('el Proyecto %s muestra el panel de alertas, sin controles de ejecución', async (slug) => {
+    const { fetchMock } = await renderTenantApp('#/repo/' + slug, monitorDataset(), [], [], MONITOR)
+    const panel = document.querySelector('[data-alerts-panel]') as HTMLElement
+    expect(panel).toHaveAttribute('data-alerts-panel', slug)
+    expect(panel.querySelectorAll('[data-alert]')).toHaveLength(2)
+    expect(within(panel).getByRole('note')).toHaveTextContent('todavía no forman parte del review')
+    expect(within(panel).queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('button', { name: /review/i })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Ejecutar/ })).toBeNull()
+    expect(requests(fetchMock).some((r) => r.url.endsWith('/monitor/alerts?repository=' + slug))).toBe(true)
+    expectOnlyReads(fetchMock)
   })
 })

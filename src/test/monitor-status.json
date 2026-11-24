@@ -1,0 +1,75 @@
+{
+  "lastFullScan": {
+    "id": "83a1cbdc-91cc-49a7-b975-7444953c24c6",
+    "kind": "full",
+    "startedAt": "2026-11-24T12:47:51.208844Z",
+    "completedAt": "2026-11-24T12:49:51.208844Z",
+    "engines": [
+      {
+        "name": "trivy",
+        "version": "1.0",
+        "components": 5
+      },
+      {
+        "name": "osv",
+        "version": "1.0",
+        "components": 5
+      }
+    ],
+    "findings": 3,
+    "alertsOpened": 4,
+    "alertsClosed": 0
+  },
+  "lastFastScan": {
+    "id": "383a7398-693b-4aea-9c61-4b393fbf1307",
+    "kind": "fast",
+    "startedAt": "2026-11-24T15:28:51.208844Z",
+    "completedAt": "2026-11-24T15:29:51.208844Z",
+    "engines": [
+      {
+        "name": "osv",
+        "version": "1.0",
+        "components": 5
+      }
+    ],
+    "findings": 2,
+    "alertsOpened": 0,
+    "alertsClosed": 0
+  },
+  "stale": false,
+  "intervalSeconds": 86400,
+  "components": 5,
+  "repositoriesWithoutInventory": 1,
+  "openAlerts": 4,
+  "urgentAlerts": 1,
+  "repositories": [
+    {
+      "slug": "catalog-api",
+      "openAlerts": 0,
+      "urgentAlerts": 0,
+      "maxSeverity": null,
+      "inventoryAt": "2026-09-29T10:04:00Z"
+    },
+    {
+      "slug": "complaints-api",
+      "openAlerts": 2,
+      "urgentAlerts": 0,
+      "maxSeverity": "HIGH",
+      "inventoryAt": "2026-09-29T10:04:00Z"
+    },
+    {
+      "slug": "legacy-batch",
+      "openAlerts": 0,
+      "urgentAlerts": 0,
+      "maxSeverity": null,
+      "inventoryAt": null
+    },
+    {
+      "slug": "payments-api",
+      "openAlerts": 2,
+      "urgentAlerts": 1,
+      "maxSeverity": "CRITICAL",
+      "inventoryAt": "2026-09-29T10:04:00Z"
+    }
+  ]
+}

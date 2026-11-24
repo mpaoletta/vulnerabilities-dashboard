@@ -1,7 +1,9 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { whenLabel } from '../../domain/timeline'
+import { FORGE, OPERABLE, monitorAlerts, monitorDataset, monitorStatus } from '../../test/monitorFixtures'
 import { renderApp } from '../../test/renderApp'
-import { renderTenantApp, resetTenantApp } from '../../test/renderTenantApp'
+import { renderTenantApp, resetTenantApp, type MonitorMock } from '../../test/renderTenantApp'
 import { tenantDataset } from '../../test/tenantDataset'
 import { itemsFor } from '../../domain/items'
 import { demoDataset } from '../../test/dataset'
@@ -277,6 +279,158 @@ describe('Evolución de vulnerabilidades en Proyecto', () => {
     vi.stubGlobal('fetch', fetchMock)
     await renderApp('#/repo/' + SLUG)
     expect(screen.queryByText('Evolución de vulnerabilidades')).not.toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+// Alertas del monitor (add-portfolio-cve-monitoring). Los fixtures son respuestas reales de la API:
+// `payments-api` (operable) tiene Log4Shell, urgente, y una HIGH; `complaints-api` (modo GitLab),
+// una HIGH y una MEDIUM, las dos con issue abierto.
+describe('Alertas del monitor en Proyecto', () => {
+  afterEach(resetTenantApp)
+
+  const MONITOR: MonitorMock = { status: monitorStatus(), alerts: monitorAlerts() }
+  const INVENTORY_AT = monitorStatus().repositories.find((r) => r.slug === OPERABLE)!.inventoryAt!
+  const renderRepo = (slug: string, monitor: MonitorMock = MONITOR) =>
+    renderTenantApp('#/repo/' + slug, monitorDataset(), [], [], monitor)
+  const panel = () => document.querySelector('[data-alerts-panel]') as HTMLElement | null
+  const alertRows = () => [...panel()!.querySelectorAll<HTMLElement>('[data-alert]')]
+  const alertRow = (id: string) => panel()!.querySelector(`[data-alert="${id}"]`) as HTMLElement
+  const calls = (fetchMock: { mock: { calls: unknown[][] } }, part: string) =>
+    fetchMock.mock.calls.map(([url]) => String(url)).filter((url) => url.includes(part))
+
+  it('lista las alertas abiertas del repo, con las urgentes primero', async () => {
+    // La API ya las ordena; al revés se ve que el panel igual deja primero la urgente.
+    const { fetchMock } = await renderRepo(OPERABLE, { ...MONITOR, alerts: monitorAlerts().reverse() })
+    expect(panel()).toHaveAttribute('data-alerts-panel', OPERABLE)
+    expect(within(panel()!).getByText('Alertas del monitor')).toBeInTheDocument()
+    expect(alertRows().map((r) => r.getAttribute('data-alert'))).toEqual(['CVE-2021-44228', 'CVE-2026-4800'])
+    expect(alertRows()[0]).toHaveAttribute('data-urgent', 'true')
+    expect(alertRows()[1]).not.toHaveAttribute('data-urgent')
+    expect(panel()).toHaveTextContent('2 abiertas · 1 urgente')
+    expect(calls(fetchMock, '/monitor/alerts')).toEqual([
+      expect.stringMatching(/\/v1\/tenants\/acme\/monitor\/alerts\?repository=payments-api$/),
+    ])
+  })
+
+  it('cada alerta muestra aviso, paquete y versión, si es directa, severidad, explotación, fix y apertura', async () => {
+    await renderRepo(OPERABLE)
+    const [log4shell, lodash] = monitorAlerts().filter((a) => a.repository === OPERABLE)
+    const urgent = alertRow('CVE-2021-44228')
+    const advisory = within(urgent).getByRole('link', { name: 'CVE-2021-44228' })
+    expect(advisory).toHaveAttribute('href', 'https://avd.aquasec.com/nvd/cve-2021-44228')
+    expect(advisory).toHaveAttribute('target', '_blank')
+    expect(urgent).toHaveTextContent('log4j-core: Remote code execution (Log4Shell)')
+    expect(urgent).toHaveTextContent('org.apache.logging.log4j:log4j-core 2.14.1')
+    expect(urgent).toHaveTextContent('transitiva')
+    expect(urgent).toHaveTextContent('Critical')
+    expect(urgent).toHaveTextContent('explotación activa')
+    expect(urgent).toHaveTextContent('2.15.0')
+    expect(urgent.textContent).toContain(whenLabel(log4shell.openedAt))
+    // sin issue: no hay otro enlace que el del aviso
+    expect(within(urgent).getAllByRole('link')).toHaveLength(1)
+
+    const other = alertRow('CVE-2026-4800')
+    expect(other).toHaveTextContent('lodash 4.17.21')
+    expect(other).toHaveTextContent('directa')
+    expect(other).toHaveTextContent('High')
+    expect(other).not.toHaveTextContent('explotación activa')
+    expect(other).toHaveTextContent('4.18.0')
+    expect(other.textContent).toContain(whenLabel(lodash.openedAt))
+  })
+
+  it('muestra la fecha del inventario y aclara que las alertas todavía no forman parte del review', async () => {
+    await renderRepo(OPERABLE)
+    expect(panel()!.textContent).toContain('inventario del ' + whenLabel(INVENTORY_AT))
+    const note = within(panel()!).getByRole('note')
+    expect(note).toHaveTextContent('Estas alertas todavía no forman parte del review')
+    expect(note).toHaveTextContent('Entran al plan de corrección cuando se vuelve a ejecutar el review.')
+  })
+
+  it('repositorio operable: el panel ofrece «Re-ejecutar review»', async () => {
+    await renderRepo(OPERABLE)
+    const button = within(panel()!).getByRole('button', { name: 'Re-ejecutar review' })
+    expect(button).toBeEnabled()
+    expect(panel()!.querySelector(`[data-review="${OPERABLE}"]`)).not.toBeNull()
+  })
+
+  it('el control del panel encola el review, con la misma confirmación', async () => {
+    const { fetchMock } = await renderRepo(OPERABLE)
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    fireEvent.click(within(panel()!).getByRole('button', { name: 'Re-ejecutar review' }))
+    expect(confirm).toHaveBeenCalledTimes(1)
+    expect(fetchMock.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === 'POST')).toHaveLength(0)
+    confirm.mockReturnValue(true)
+    fireEvent.click(within(panel()!).getByRole('button', { name: 'Re-ejecutar review' }))
+    await act(async () => {})
+    const posts = fetchMock.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === 'POST')
+    expect(posts).toHaveLength(1)
+    expect(String(posts[0][0])).toMatch(/\/repositories\/payments-api\/jobs$/)
+    expect((posts[0][1] as RequestInit).body).toBe(JSON.stringify({ phases: ['review'] }))
+    confirm.mockRestore()
+  })
+
+  it('repositorio en modo de forja: enlace al issue de cada alerta y ningún control de ejecución', async () => {
+    const { fetchMock } = await renderRepo(FORGE)
+    expect(document.querySelector('main [data-managed="gitlab"]')).not.toBeNull()
+    expect(alertRows().map((r) => r.getAttribute('data-alert'))).toEqual(['CVE-2026-4800', 'CVE-2024-29041'])
+    const issue = within(alertRow('CVE-2026-4800')).getByRole('link', { name: '#41' })
+    expect(issue).toHaveAttribute('href', 'https://gitlab.example/acme/complaints-api/-/issues/41')
+    expect(within(alertRow('CVE-2024-29041')).getByRole('link', { name: '#42' })).toHaveAttribute(
+      'href',
+      'https://gitlab.example/acme/complaints-api/-/issues/42',
+    )
+    expect(within(panel()!).queryByRole('button')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Re-ejecutar review' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Ejecutar/ })).toBeNull()
+    expect(within(panel()!).getByRole('note')).toHaveTextContent(
+      'cuando se vuelve a ejecutar el review, que en este repositorio dispara el próximo push a la rama configurada, en GitLab CI.',
+    )
+    expect(fetchMock.mock.calls.filter(([, i]) => (i as RequestInit | undefined)?.method === 'POST')).toHaveLength(0)
+  })
+
+  it('sin alertas abiertas no hay panel', async () => {
+    const { fetchMock } = await renderRepo(OPERABLE, { status: monitorStatus(), alerts: [] })
+    expect(calls(fetchMock, '/monitor/alerts')).toHaveLength(1)
+    expect(panel()).toBeNull()
+    expect(screen.queryByText('Alertas del monitor')).toBeNull()
+    expect(document.querySelector('[data-alerts-error]')).toBeNull()
+    // el control de review de la vista sigue donde estaba
+    expect(screen.getByRole('button', { name: 'Re-ejecutar review' })).toBeEnabled()
+  })
+
+  it('con una API sin monitor (404) tampoco hay panel ni error', async () => {
+    const { fetchMock } = await renderRepo(OPERABLE, {})
+    expect(calls(fetchMock, '/monitor/alerts')).toHaveLength(1)
+    expect(panel()).toBeNull()
+    expect(document.querySelector('[data-alerts-error]')).toBeNull()
+  })
+
+  it('si las alertas no se pueden leer, lo dice sin romper la vista', async () => {
+    await renderRepo(OPERABLE, { status: monitorStatus(), alerts: 'error' })
+    expect(panel()).toBeNull()
+    expect(document.querySelector('[data-alerts-error]')).toHaveTextContent(
+      'No se pudieron cargar las alertas del monitor: La API respondió 500: monitor caído',
+    )
+    expect(document.querySelector('[data-tour="hero"]')).not.toBeNull()
+    expect(screen.getByText('Selección de vulnerabilidades a reparar')).toBeInTheDocument()
+  })
+
+  it('si el estado del monitor falla, el panel se muestra igual, sin la fecha del inventario', async () => {
+    await renderRepo(OPERABLE, { status: 'error', alerts: monitorAlerts() })
+    expect(alertRows()).toHaveLength(2)
+    expect(panel()).not.toHaveTextContent('inventario del')
+    expect(within(panel()!).getByRole('note')).toHaveTextContent('todavía no forman parte del review')
+  })
+
+  it('en la demo no hay panel ni pedidos al monitor', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await renderApp('#/repo/' + SLUG)
+    await act(async () => {})
+    expect(panel()).toBeNull()
+    expect(screen.queryByText('Alertas del monitor')).toBeNull()
+    expect(fetchMock.mock.calls.filter(([url]) => /\/(monitor|inventory)\//.test(String(url)))).toEqual([])
     expect(fetchMock).not.toHaveBeenCalled()
   })
 })

@@ -454,3 +454,81 @@ export interface RepositoryTimeline {
   /** De más viejo a más nuevo. */
   points: TimelinePoint[]
 }
+
+// --- Monitoreo continuo de CVEs (`…/monitor/*` e `…/inventory/components`, add-portfolio-cve-monitoring) ---
+
+/** Una pasada del monitor sobre el inventario del portfolio. */
+export interface MonitorScan {
+  id: string
+  /** `full` (todos los motores) o `fast` (sólo los rápidos). */
+  kind: string
+  startedAt: string
+  completedAt: string
+  engines: Array<{ name: string; version?: string | null; components: number }>
+  findings: number
+  alertsOpened: number
+  alertsClosed: number
+}
+
+/** Alertas abiertas de un repositorio con review vigente. */
+export interface RepositoryAlerts {
+  slug: string
+  openAlerts: number
+  urgentAlerts: number
+  maxSeverity: string | null
+  /** Cuándo terminó el review cuyo inventario se vigila; `null` = todavía sin inventario. */
+  inventoryAt: string | null
+}
+
+export interface MonitorStatus {
+  /** `null` = el tenant nunca recibió una pasada completa: el monitoreo no está activo. */
+  lastFullScan: MonitorScan | null
+  lastFastScan: MonitorScan | null
+  /** La última pasada completa tiene más de 2 intervalos del monitor. */
+  stale: boolean
+  intervalSeconds: number | null
+  components: number
+  repositoriesWithoutInventory: number
+  openAlerts: number
+  urgentAlerts: number
+  repositories: RepositoryAlerts[]
+}
+
+/** Una vulnerabilidad que el monitor encontró en una dependencia del repo después de su review. */
+export interface MonitorAlert {
+  id: string
+  repository: string
+  purl: string
+  package: string
+  version: string
+  /** `null` = el inventario no dice si la dependencia es directa. */
+  direct: boolean | null
+  vulnerabilityId: string
+  aliases: string[]
+  severity: string
+  knownExploited: boolean
+  /** Severidad `CRITICAL` o explotación activa conocida. */
+  urgent: boolean
+  fixedVersion: string | null
+  title: string | null
+  /** Enlace al aviso. */
+  url: string | null
+  sources: string[]
+  status: string
+  closeReason: string | null
+  openedAt: string
+  closedAt: string | null
+  /** Issue de la forja (sólo repos en modo `github` o `gitlab`). */
+  issue: { state: string; url: string | null; number: number | null } | null
+}
+
+/** Una versión de un paquete en uso en el portfolio, con los repositorios que la tienen. */
+export interface InventoryComponent {
+  purl: string
+  ecosystem: string
+  name: string
+  version: string
+  /** Vulnerabilidades vigentes de esta versión según el monitor. */
+  vulnerabilities: number
+  repositories: Array<{ slug: string; direct: boolean | null }>
+}
