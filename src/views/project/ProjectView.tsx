@@ -9,19 +9,22 @@ import { ReviewControls } from '../../components/ReviewControls'
 import { SectionLabel } from '../../components/SectionLabel'
 import { useConnection } from '../../data/connection'
 import { useDataset } from '../../data/context'
+import { useMonitorSource } from '../../data/monitor'
 import type { FleetRepository } from '../../data/types'
 import { managedForge } from '../../domain/delivery'
 import { estimate } from '../../domain/estimate'
 import { dec, donut, n, t, typeBg, typeFg } from '../../domain/format'
-import { itemsFor } from '../../domain/items'
+import { itemsFor, pendingFpCounts } from '../../domain/items'
 import layout from '../shared/layout.module.css'
 import { AlertsPanel } from './AlertsPanel'
+import { DemoRereview } from './DemoRereview'
 import { EstimatePanel } from './EstimatePanel'
 import { PhaseCards } from './PhaseCards'
 import { PullRequestsPanel } from './PullRequestsPanel'
 import { RunAllButton } from './RunAllButton'
 import { SelectionGrid } from './SelectionGrid'
 import { TimelinePanel } from './TimelinePanel'
+import { useFalsePositives } from './useFalsePositives'
 import styles from './ProjectView.module.css'
 
 const blockName = (b: unknown) =>
@@ -34,10 +37,13 @@ export function ProjectView({ slug }: { slug: string }) {
   const D = useDataset()
   const connection = useConnection()
   const reviews = useReviewRunnerContext()
+  const monitorSource = useMonitorSource()
   const { state } = useStore()
   const R = D.fleet.repositories
   const row = R.find((r) => r.slug === slug)!
-  const d = D.repositories[slug]
+  // Falsos positivos (add-manual-false-positives): sólo con un portfolio real y fuera de la edición review.
+  const fp = useFalsePositives(slug, D.repositories[slug], !READONLY && D.meta.source === 'database' ? connection : null)
+  const d = fp.detail
   // Modo de entrega GitHub o GitLab: sólo lectura por repo, en runtime (READONLY es global y de build).
   const forge = managedForge(row.deliveryMode)
   const managed = forge !== null
@@ -78,7 +84,12 @@ export function ProjectView({ slug }: { slug: string }) {
     { k: 'Duplicación', v: dec(row.duplicatedLinesDensity) + '%', w: Math.min(100, row.duplicatedLinesDensity) + '%' },
   ]
 
-  const totalVulns = row.vulnerabilities.dependencies + row.vulnerabilities.code + row.vulnerabilities.secretsActive
+  // Los falsos positivos declarados y todavía sin registrar salen de los totales, como los registrados.
+  const pendingFp = pendingFpCounts(d)
+  const totalVulns = Math.max(
+    0,
+    row.vulnerabilities.dependencies + row.vulnerabilities.code + row.vulnerabilities.secretsActive - pendingFp.dependencies - pendingFp.code - pendingFp.secrets,
+  )
   const fixable = totalVulns - row.potential
   const clean = totalVulns === 0
   const potPct = clean
@@ -175,16 +186,25 @@ export function ProjectView({ slug }: { slug: string }) {
       )}
 
       {/* Alertas del monitor (add-portfolio-cve-monitoring): lectura, así que también van en la
-          edición review y en un repo gestionado por una forja; ahí sin el control de review. La demo no tiene. */}
-      {D.meta.source === 'database' && connection && (
-        <AlertsPanel
-          slug={slug}
-          connection={connection}
-          version={D.meta.generatedAt}
-          forge={forge}
-          action={reviews && !managed ? <ReviewControls runner={reviews} slug={slug} rerun /> : undefined}
-        />
-      )}
+          edición review y en un repo gestionado por una forja; ahí sin el control de review. En la demo
+          salen del monitor simulado, con un re-review simulado (add-demo-monitor-simulation). */}
+      <AlertsPanel
+        slug={slug}
+        source={monitorSource}
+        version={D.meta.generatedAt}
+        forge={forge}
+        action={
+          managed
+            ? undefined
+            : monitorSource.demo
+              ? READONLY
+                ? undefined
+                : <DemoRereview demo={monitorSource.demo} slug={slug} />
+              : reviews
+                ? <ReviewControls runner={reviews} slug={slug} rerun />
+                : undefined
+        }
+      />
 
       <section data-tour="hero" className={styles.hero}>
         <Card pad="lg" data-tour="hero-tipo" className={styles.heroCard}>
@@ -330,7 +350,7 @@ export function ProjectView({ slug }: { slug: string }) {
       </div>
 
       <section className={styles.work}>
-        <SelectionGrid slug={slug} row={row} detail={d} items={items} sel={sel} est={est} lockedBy={forge?.label} />
+        <SelectionGrid slug={slug} row={row} detail={d} items={items} sel={sel} est={est} lockedBy={forge?.label} fpActions={fp.actions} />
         <EstimatePanel
           row={row}
           items={items}

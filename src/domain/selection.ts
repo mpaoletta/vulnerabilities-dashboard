@@ -2,20 +2,30 @@
 // y de las acciones masivas de la barra de cada tab.
 import type { RepositoryDetail } from '../data/types'
 import { sevLabel } from './format'
-import type { Items } from './items'
+import { fpIds, type Items } from './items'
 
 export type Selection = Record<string, boolean>
 export type Tab = 'deps' | 'code' | 'secrets'
 
-/** Niveles 1–3, todo el SAST y los secretos que no son falsos positivos. */
+/** Niveles 1–3, todo el SAST y los secretos, salvo los falsos positivos. */
 export function defaultSelection(it: Items): Selection {
   const s: Selection = {}
-  it.deps.forEach((d) => (s[d.id] = true))
-  it.code.forEach((c) => (s[c.id] = true))
+  it.deps.forEach((d) => {
+    if (!d.fp) s[d.id] = true
+  })
+  it.code.forEach((c) => {
+    if (!c.fp) s[c.id] = true
+  })
   it.secrets.forEach((k) => {
     if (!k.fp) s[k.id] = true
   })
   return s
+}
+
+/** Un falso positivo (pendiente o registrado) nunca queda seleccionado. */
+export function withoutFp(sel: Selection, it: Items): Selection {
+  const ids = fpIds(it).filter((id) => sel[id])
+  return ids.length ? setSel(sel, ids, false) : sel
 }
 
 export function setSel(sel: Selection, ids: string[], val: boolean): Selection {

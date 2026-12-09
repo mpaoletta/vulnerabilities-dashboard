@@ -94,16 +94,16 @@ describe('Guía en la edición review', () => {
     })
   }
 
-  it('cuenta 19 pasos y nunca navega a Remediados', async () => {
+  it('cuenta 27 pasos y nunca navega a Remediados', async () => {
     await renderApp()
     vi.useFakeTimers()
     fireEvent.click(screen.getByRole('button', { name: 'Ver guía' }))
     await flush()
-    expect(screen.getByRole('dialog').textContent).toContain('paso 1 de 19')
+    expect(screen.getByRole('dialog').textContent).toContain('paso 1 de 27')
     const hashes = new Set<string>()
     // Recorre hasta que la guía manual se cierra (el paso de cierre se omite en manual).
-    for (let i = 0; i < 25 && screen.queryByRole('dialog'); i++) {
-      expect(screen.getByRole('dialog').textContent).toMatch(/paso \d+ de 19/)
+    for (let i = 0; i < 35 && screen.queryByRole('dialog'); i++) {
+      expect(screen.getByRole('dialog').textContent).toMatch(/paso \d+ de 27/)
       hashes.add(location.hash)
       fireEvent.keyDown(window, { key: 'ArrowRight' })
       await flush(2000)

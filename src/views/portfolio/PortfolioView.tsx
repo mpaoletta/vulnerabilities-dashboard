@@ -8,8 +8,8 @@ import { PhaseRing } from '../../components/PhaseRing'
 import { Pill } from '../../components/Pill'
 import { SectionLabel } from '../../components/SectionLabel'
 import { StackedBar } from '../../components/StackedBar'
-import { useConnection } from '../../data/connection'
 import { useDataset } from '../../data/context'
+import { useMonitorSource } from '../../data/monitor'
 import type { FleetRepository, RepositoryAlerts } from '../../data/types'
 import { managedForge, type ManagedForge } from '../../domain/delivery'
 import { n, sevBg, sevFg, sevLabel, t, typeBg, typeFg, usd } from '../../domain/format'
@@ -36,7 +36,7 @@ const COLS: Col[] = [
   ['eta', 'Est. fix', 'right'],
   ['prog', 'Progreso', 'center'],
 ]
-/** Alertas abiertas del monitor: sólo con un portfolio conectado y el monitoreo activo. */
+/** Alertas abiertas del monitor: sólo con el monitoreo activo (en la demo, el simulado). */
 const ALERTS_COL: Col = ['alerts', 'Alertas', 'left']
 const ALERTS_AFTER = 'potential'
 
@@ -84,10 +84,10 @@ export function PortfolioView() {
   const { state, dispatch } = useStore()
   const P = state.portfolio
   const R = F.repositories
-  // Monitoreo continuo (add-portfolio-cve-monitoring): sólo con un portfolio conectado; la demo no lo pide.
-  const connection = useConnection()
-  const real = meta.source === 'database' && connection ? connection : null
-  const monitor = useMonitorStatus(real, meta.generatedAt)
+  // Monitoreo continuo (add-portfolio-cve-monitoring): la API con un portfolio conectado; en la
+  // demo, el monitor simulado (add-demo-monitor-simulation).
+  const monitorSource = useMonitorSource()
+  const monitor = useMonitorStatus(monitorSource, meta.generatedAt)
   const alerts = useMemo(() => alertsBySlug(monitor), [monitor])
   const cols = useMemo(() => {
     if (!alerts) return COLS
@@ -217,7 +217,7 @@ export function PortfolioView() {
         ))}
       </section>
 
-      {monitor && <MonitorSection status={monitor} />}
+      {monitor && <MonitorSection status={monitor} demo={monitorSource.demo} />}
 
       <section className={styles.distros}>
         {distros.map((d) => (
@@ -278,7 +278,7 @@ export function PortfolioView() {
 
       <UnreviewedSection />
 
-      {real && <PackageSearch connection={real} />}
+      <PackageSearch source={monitorSource} />
 
       <Card as="section" pad="none" className={styles.tableCard}>
         <div className={styles.toolbar}>

@@ -5,7 +5,7 @@ import { createContext, useContext, type Dispatch } from 'react'
 import type { QaMap } from '../domain/flows'
 import type { Items } from '../domain/items'
 import type { PhaseRun, PhaseSnapshot } from '../domain/phases'
-import { defaultSelection, type Selection, type Tab } from '../domain/selection'
+import { defaultSelection, withoutFp, type Selection, type Tab } from '../domain/selection'
 
 export type Theme = 'light' | 'dark'
 
@@ -156,7 +156,7 @@ export function reducer(state: State, action: Action): State {
       return state.tab === action.tab ? state : { ...state, tab: action.tab }
     case 'sel/update': {
       const base = selectionFor(state, action.slug, action.items)
-      return { ...state, sel: { ...state.sel, [action.slug]: action.fn(base) } }
+      return { ...state, sel: { ...state.sel, [action.slug]: withoutFp(action.fn(base), action.items) } }
     }
     case 'open/set':
       return { ...state, open: { ...state.open, [action.key]: action.value } }

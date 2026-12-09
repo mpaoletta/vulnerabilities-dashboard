@@ -1,12 +1,11 @@
 // Alertas abiertas del monitor para el repo (add-portfolio-cve-monitoring): vulnerabilidades que
-// aparecieron en sus dependencias después del review. Sólo lectura y sólo con un portfolio
-// conectado; sin alertas abiertas el panel no se muestra.
+// aparecieron en sus dependencias después del review. Sólo lectura; con un portfolio conectado
+// las pide a la API y en la demo al monitor simulado. Sin alertas abiertas el panel no se muestra.
 import { useEffect, useState, type ReactNode } from 'react'
 import { Card } from '../../components/Card'
 import { Pill } from '../../components/Pill'
 import { SectionLabel } from '../../components/SectionLabel'
-import type { Connection } from '../../data/connection'
-import { getAlerts, getMonitorStatus } from '../../data/monitor'
+import type { MonitorSource } from '../../data/monitor'
 import { ApiError } from '../../data/source'
 import type { MonitorAlert } from '../../data/types'
 import type { ManagedForge } from '../../domain/delivery'
@@ -20,7 +19,7 @@ type State = { alerts: MonitorAlert[]; inventoryAt: string | null; error: string
 
 interface Props {
   slug: string
-  connection: Connection
+  source: MonitorSource
   /** Cambia cuando se recarga el dataset (p. ej. al terminar un review): vuelve a pedir las alertas. */
   version?: string
   /** La forja que gestiona el repo: ahí el review lo dispara un push, no este panel. */
@@ -29,32 +28,37 @@ interface Props {
   action?: ReactNode
 }
 
-export function AlertsPanel({ slug, connection, version, forge, action }: Props) {
+export function AlertsPanel({ slug, source, version, forge, action }: Props) {
   const [state, setState] = useState<State | null>(null)
 
   useEffect(() => {
     let stale = false
-    Promise.all([
-      getAlerts(connection, slug),
-      // La fecha del inventario sale del estado del monitor; si falla, las alertas se muestran igual.
-      getMonitorStatus(connection).then(
-        (s) => s.repositories.find((r) => r.slug === slug)?.inventoryAt ?? null,
-        () => null,
-      ),
-    ]).then(
-      ([alerts, inventoryAt]) => !stale && setState({ alerts: urgentFirst(alerts), inventoryAt, error: null }),
-      (e: unknown) => {
-        if (stale) return
-        // Una API sin monitor (404) es lo mismo que no tener alertas.
-        const missing = e instanceof ApiError && e.status === 404
-        setState({ alerts: [], inventoryAt: null, error: missing ? null : e instanceof Error ? e.message : String(e) })
-      },
-    )
+    const load = () =>
+      Promise.all([
+        source.alerts(slug),
+        // La fecha del inventario sale del estado del monitor; si falla, las alertas se muestran igual.
+        source.status().then(
+          (s) => s.repositories.find((r) => r.slug === slug)?.inventoryAt ?? null,
+          () => null,
+        ),
+      ]).then(
+        ([alerts, inventoryAt]) => !stale && setState({ alerts: urgentFirst(alerts), inventoryAt, error: null }),
+        (e: unknown) => {
+          if (stale) return
+          // Una API sin monitor (404) es lo mismo que no tener alertas.
+          const missing = e instanceof ApiError && e.status === 404
+          setState({ alerts: [], inventoryAt: null, error: missing ? null : e instanceof Error ? e.message : String(e) })
+        },
+      )
+    load()
+    // La fuente simulada avisa cada cambio de etapa.
+    const off = source.subscribe(load)
     // Una respuesta que llega después de cambiar de repo o de recargar no pisa a la nueva.
     return () => {
       stale = true
+      off()
     }
-  }, [connection, slug, version])
+  }, [source, slug, version])
 
   if (!state) return null
   if (state.error)
@@ -68,7 +72,7 @@ export function AlertsPanel({ slug, connection, version, forge, action }: Props)
 
   const urgent = alerts.filter((a) => a.urgent).length
   return (
-    <Card as="section" pad="lg" data-alerts-panel={slug} className={styles.panel}>
+    <Card as="section" pad="lg" data-alerts-panel={slug} data-tour="alerts" className={styles.panel}>
       <div className={layout.head}>
         <SectionLabel>Alertas del monitor</SectionLabel>
         <span className={layout.note}>

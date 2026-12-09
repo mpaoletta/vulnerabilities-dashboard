@@ -30,7 +30,7 @@ export function tenantUrl(connection: Connection, path: string): string {
 export async function tenantRequest<T>(
   connection: Connection,
   path: string,
-  init: { method?: 'GET' | 'POST'; body?: unknown } = {},
+  init: { method?: 'GET' | 'POST' | 'DELETE'; body?: unknown } = {},
 ): Promise<T | null> {
   const url = tenantUrl(connection, path)
   const headers: Record<string, string> = { Accept: 'application/json', Authorization: `Bearer ${connection.key}` }

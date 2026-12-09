@@ -1,7 +1,7 @@
 // Port de `estimate()` del prototipo: estimación en vivo según la selección.
 import type { EstimationModel, FleetRepository } from '../data/types'
 import { n } from './format'
-import type { CodeItem, DepItem, Items, SecretItem } from './items'
+import { depFpCount, type CodeItem, type DepItem, type Items, type SecretItem } from './items'
 import type { Selection } from './selection'
 
 export interface PhaseRow {
@@ -42,7 +42,8 @@ export function estimate(row: FleetRepository, it: Items, M: EstimationModel, se
   const UD = row.unitDetail || { sastFiles: 0, secretTypes: 0, secretFiles: 0 }
 
   // fixdeps: los updates de niveles 1-3 vienen completos, se cuentan uno a uno
-  const depSel = it.deps.filter((d) => sel[d.id])
+  // Los falsos positivos nunca cuentan: ni como unidad ni como vulnerabilidad corregida.
+  const depSel = it.deps.filter((d) => sel[d.id] && !d.fp)
   let depT = 0
   let depC = 0
   depSel.forEach((d) => {
@@ -54,7 +55,7 @@ export function estimate(row: FleetRepository, it: Items, M: EstimationModel, se
       depC += M.fixdeps.bumpUsd
     }
   })
-  const l4Sel = it.l4.filter((d) => sel[d.id])
+  const l4Sel = it.l4.filter((d) => sel[d.id] && !d.fp)
   let l4T = 0
   let l4C = 0
   l4Sel.forEach(() => {
@@ -65,34 +66,42 @@ export function estimate(row: FleetRepository, it: Items, M: EstimationModel, se
   // fixcode y fixsecrets: la base es el total real del repo y sólo se descuenta
   // lo que el usuario deselecciona entre lo visible
   const codePairs: Record<string, { on: boolean; real: number }> = {}
+  const codeFp: Record<string, number> = {}
   it.code.forEach((c) => {
     const k = c.fi + '|' + c.sev
     if (!codePairs[k]) codePairs[k] = { on: false, real: it.codeReal[k] || 0 }
-    if (sel[c.id]) codePairs[k].on = true
+    if (c.fp) codeFp[k] = (codeFp[k] || 0) + 1
+    else if (sel[c.id]) codePairs[k].on = true
   })
   const codeOff = Object.keys(codePairs).filter((k) => !codePairs[k].on)
+  // En un par que sigue, sus falsos positivos tampoco se corrigen.
+  const codeFpOn = Object.keys(codeFp).reduce((a, k) => a + (codePairs[k].on ? codeFp[k] : 0), 0)
   const codeUnits = Math.max(0, UD.sastFiles - codeOff.length)
   const codeHidden = Math.max(0, UD.sastFiles - Object.keys(codePairs).length)
-  const codeFixes = Math.max(0, row.vulnerabilities.code - codeOff.reduce((a, k) => a + codePairs[k].real, 0))
+  const codeFixes = Math.max(0, row.vulnerabilities.code - codeOff.reduce((a, k) => a + codePairs[k].real, 0) - codeFpOn)
   const codeT = codeUnits ? codeUnits * (M.fixcode.secondsPerFile + M.fixcode.compileFactor * C) + O : 0
   const codeC = codeUnits * M.fixcode.usdPerFile
 
   const secFileMap: Record<string, { on: boolean; real: number }> = {}
   const secTypeMap: Record<string, boolean> = {}
+  // Un secreto pendiente todavía cuenta como activo en el total; uno registrado ya no.
+  const secPending: Record<string, number> = {}
   it.secrets.forEach((k) => {
+    if (k.fp === 'pending') secPending[k.fi] = (secPending[k.fi] || 0) + 1
     if (!k.fp) {
       if (!secFileMap[k.fi]) secFileMap[k.fi] = { on: false, real: it.secretReal[k.fi] || 0 }
       if (sel[k.id]) secFileMap[k.fi].on = true
     }
     if (!secTypeMap[k.tipo]) secTypeMap[k.tipo] = false
-    if (sel[k.id]) secTypeMap[k.tipo] = true
+    if (sel[k.id] && !k.fp) secTypeMap[k.tipo] = true
   })
   const secFilesOff = Object.keys(secFileMap).filter((f) => !secFileMap[f].on)
   const secTypesOff = Object.keys(secTypeMap).filter((x) => !secTypeMap[x])
   const secFileUnits = Math.max(0, UD.secretFiles - secFilesOff.length)
   const secTypeUnits = Math.max(0, UD.secretTypes - secTypesOff.length)
   const secHiddenFiles = Math.max(0, UD.secretFiles - Object.keys(secFileMap).length)
-  const secFixes = Math.max(0, row.vulnerabilities.secretsActive - secFilesOff.reduce((a, f) => a + secFileMap[f].real, 0))
+  const secPendingOn = Object.keys(secPending).reduce((a, f) => a + (!secFileMap[f] || secFileMap[f].on ? secPending[f] : 0), 0)
+  const secFixes = Math.max(0, row.vulnerabilities.secretsActive - secFilesOff.reduce((a, f) => a + secFileMap[f].real, 0) - secPendingOn)
   const secT =
     secFileUnits || secTypeUnits
       ? secTypeUnits * M.fixsecrets.triageSecondsPerType + secFileUnits * (M.fixsecrets.secondsPerFile + M.fixsecrets.compileFactor * C) + O
@@ -106,7 +115,7 @@ export function estimate(row: FleetRepository, it: Items, M: EstimationModel, se
       units: depSel.length + ' de ' + it.deps.length + ' librerías',
       t: depSel.length ? depT + O : 0,
       c: depC,
-      fixes: depSel.reduce((a, d) => a + (d.fixesCount || 0), 0),
+      fixes: depSel.reduce((a, d) => a + Math.max(0, (d.fixesCount || 0) - depFpCount(d)), 0),
     },
     {
       name: 'fixcode',
@@ -129,8 +138,8 @@ export function estimate(row: FleetRepository, it: Items, M: EstimationModel, se
     cost: ph.slice(1).reduce((a, p) => a + p.c, 0),
     depSel,
     l4Sel,
-    codeSel: it.code.filter((c) => sel[c.id]),
-    secSel: it.secrets.filter((k) => sel[k.id]),
+    codeSel: it.code.filter((c) => sel[c.id] && !c.fp),
+    secSel: it.secrets.filter((k) => sel[k.id] && !k.fp),
     codeUnits,
     codeHidden,
     secTypeUnits,
@@ -138,7 +147,12 @@ export function estimate(row: FleetRepository, it: Items, M: EstimationModel, se
     secHiddenFiles,
     secTypes: Object.keys(secTypeMap).filter((x) => secTypeMap[x]),
     secFiles: Object.keys(secFileMap).filter((f) => secFileMap[f].on),
-    l4: { t: l4Sel.length ? l4T + O : 0, c: l4C, fixes: l4Sel.reduce((a, d) => a + (d.fixesCount || 0), 0), n: l4Sel.length },
+    l4: {
+      t: l4Sel.length ? l4T + O : 0,
+      c: l4C,
+      fixes: l4Sel.reduce((a, d) => a + Math.max(0, (d.fixesCount || 0) - depFpCount(d)), 0),
+      n: l4Sel.length,
+    },
     fixes: ph[1].fixes + ph[2].fixes + ph[3].fixes,
     compile: C,
   }

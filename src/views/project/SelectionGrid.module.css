@@ -134,7 +134,7 @@
 
 .row {
   display: grid;
-  grid-template-columns: 22px minmax(90px, 1.15fr) minmax(90px, 1.05fr) 70px 64px 68px minmax(60px, 1fr) 92px;
+  grid-template-columns: 22px minmax(90px, 1.15fr) minmax(90px, 1.05fr) 70px 64px 68px minmax(60px, 1fr) 92px minmax(96px, auto);
   align-items: center;
   gap: 8px;
   padding: 5px 13px;
@@ -195,4 +195,70 @@
   font-size: 11px;
   color: var(--fg3);
   font-style: italic;
+}
+
+/* Falsos positivos (add-manual-false-positives) */
+.rowWrap {
+  border-bottom: 1px solid var(--line2);
+}
+
+.rowWrap > .row {
+  border-bottom: none;
+}
+
+.fpCell {
+  display: flex;
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.fpBtn {
+  font: inherit;
+  font-size: 11px;
+  padding: 1px 6px;
+  border: 1px solid var(--line);
+  border-radius: 3px;
+  background: transparent;
+  color: var(--fg2, var(--fg));
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.fpBtn:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.fpBadge {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+  min-width: 0;
+}
+
+.fpState {
+  font-size: 11px;
+  color: var(--fg3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: help;
+}
+
+.fpState[data-state='pending'] {
+  color: var(--amber);
+}
+
+.fpVulns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 0 13px 5px 43px;
+  font-size: 11px;
+}
+
+.fpVuln {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
 }

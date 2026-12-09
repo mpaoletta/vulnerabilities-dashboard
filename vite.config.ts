@@ -18,6 +18,9 @@ export default defineConfig(({ mode }) => {
     test: {
       environment: 'jsdom',
       setupFiles: ['./src/test/setup.ts'],
+      // Los tests que renderizan la app completa (70 filas, guía de 30 pasos) tardan 2-3 s solos y
+      // superan los 5 s por defecto cuando la suite corre en paralelo.
+      testTimeout: 15000,
       css: { modules: { classNameStrategy: 'non-scoped' } },
     },
   }

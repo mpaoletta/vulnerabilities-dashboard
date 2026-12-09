@@ -1,12 +1,13 @@
 // Guion de la guía: port de `pickDemoRepos()` y `tourSteps()` del prototipo.
 import { READONLY } from '../app/edition'
+import { inventoryFor, type DemoStage } from '../data/demoMonitor'
 import type { Dataset, FleetRepository } from '../data/types'
 import { n, t } from '../domain/format'
 import type { Tab } from '../domain/selection'
 
 export interface TourStep {
   idx: number
-  act: 0 | 1 | 2 | 3 | 4
+  act: 0 | 1 | 2 | 3 | 4 | 5
   seconds: number
   title: string
   body: string
@@ -23,9 +24,22 @@ export interface TourStep {
   selectCritical?: boolean
   /** Paso sobre la ejecución de la remediación: se omite en la edición review. */
   execution?: true
+  /** Etapa del monitor simulado que el paso necesita (acto 5, sólo en la demo). */
+  monitor?: DemoStage
+  /** Texto que se carga y se busca en la búsqueda de paquetes. */
+  packageSearch?: string
+  /** Re-ejecuta (simulado) el review del repo de la ruta. */
+  rereview?: true
 }
 
-export const ACTS = ['Acto 0 · el problema', 'Acto 1 · el portfolio', 'Acto 2 · el proyecto', 'Acto 3 · el proceso', 'Acto 4 · el resultado']
+export const ACTS = [
+  'Acto 0 · el problema',
+  'Acto 1 · el portfolio',
+  'Acto 2 · el proyecto',
+  'Acto 3 · el proceso',
+  'Acto 4 · el resultado',
+  'Acto 5 · el monitoreo',
+]
 
 export interface DemoRepos {
   main: FleetRepository
@@ -330,6 +344,7 @@ export function buildTourSteps(D: Dataset, readonly = READONLY): TourStep[] {
       title: 'Un PR y un plan de regresión',
       body: 'Al final del proceso sale un pull request con todos los cambios verificados, y un informe que traduce cada cambio a las pantallas y endpoints que toca. QA no tiene que adivinar qué probar: lo tacha de una lista.',
     },
+    ...monitorAct(D),
     { act: 4, plate: true, seconds: 6, closing: true, title: 'Detectar, corregir, verificar, entregar', body: 'Y volver a empezar.' },
   ]
   const steps = st.filter((x) => !(readonly && x.execution)).map((x, i) => ({ idx: i, ...x }))
@@ -340,4 +355,123 @@ export function buildTourSteps(D: Dataset, readonly = READONLY): TourStep[] {
 /** Slug del repo al que apunta la ruta de un paso (`#/repo/x` → `x`). */
 export function stepSlug(step: TourStep): string {
   return (step.route || '').replace('#/repo/', '')
+}
+
+/**
+ * Acto 5 · el monitoreo (add-demo-monitor-simulation): el monitoreo continuo de CVEs sobre el
+ * monitor simulado. Sólo en la demo: con un portfolio conectado el monitor es real y la guía no lo
+ * opera. Cada paso declara la etapa que necesita, así que también funciona hacia atrás.
+ */
+function monitorAct(D: Dataset): Omit<TourStep, 'idx'>[] {
+  if (D.meta.source === 'database') return []
+  const inv = inventoryFor(D)
+  const pkg = inv.protagonist.name
+  const slug = inv.showcase
+  if (!pkg || !slug) return []
+  const affected = inv.protagonist.slugs.length
+  const repo = '#/repo/' + slug
+  return [
+    {
+      act: 5,
+      plate: true,
+      seconds: 12,
+      monitor: 'base',
+      title: 'El review es una foto',
+      diagram: [
+        ['review', 'var(--teal)'],
+        ['inventario', 'var(--fg3)'],
+        ['SBOM del portfolio', 'var(--fg3)'],
+        ['motores', 'var(--amber)'],
+        ['alertas', 'var(--red)'],
+      ],
+      body: 'Un CVE que se publica mañana no está en el review de hoy. El monitor no vuelve a ejecutar reviews: junta las dependencias de todos los repositorios en un único SBOM y lo escanea todos los días, y cada hora busca lo urgente.',
+    },
+    {
+      act: 5,
+      seconds: 11,
+      route: '#/dashboard',
+      target: '[data-tour="monitor"]',
+      monitor: 'base',
+      title: n(inv.components.length) + ' componentes, un solo escaneo',
+      body:
+        'Muchos repositorios comparten las mismas versiones de los mismos paquetes. El monitor escanea cada componente una vez, así que el costo depende de los componentes distintos, no de los ' +
+        D.fleet.repositoryCount +
+        ' repositorios.',
+    },
+    {
+      act: 5,
+      plate: true,
+      seconds: 12,
+      monitor: 'base',
+      title: 'Qué sale del entorno',
+      body: 'El SBOM del portfolio no tiene nombres de repositorios: la relación componente → repositorio queda en la base. Trivy compara contra una base que descarga. A OSV sólo van el purl y la versión de cada paquete, y los paquetes internos se excluyen.',
+    },
+    {
+      act: 5,
+      seconds: 12,
+      route: '#/dashboard',
+      target: '[data-tour="col-alerts"]',
+      clip: 300,
+      monitor: 'new-cve',
+      title: 'Pasada rápida: un CVE nuevo en ' + pkg,
+      body:
+        'OSV publica una vulnerabilidad en ' +
+        pkg +
+        '. El monitor la cruza contra el inventario y abre una alerta en cada repositorio que la usa: ' +
+        affected +
+        ' de ' +
+        D.fleet.repositoryCount +
+        ', sin clonar nada.',
+    },
+    {
+      act: 5,
+      seconds: 11,
+      route: '#/dashboard',
+      target: '[data-tour="package-search"]',
+      clip: 320,
+      monitor: 'new-cve',
+      packageSearch: pkg,
+      title: '¿Quién usa ' + pkg + '?',
+      body: 'La misma pregunta que hace el equipo de seguridad cada vez que sale un CVE grande, contestada en un segundo: qué versiones están en uso, en qué repositorios, y si la dependencia es directa o transitiva.',
+    },
+    {
+      act: 5,
+      seconds: 11,
+      route: repo,
+      target: '[data-tour="alerts"]',
+      monitor: 'new-cve',
+      title: 'La alerta, en el repositorio',
+      body:
+        slug +
+        ' la ve en su vista, con la versión que la corrige. En los repositorios gestionados desde GitHub o GitLab, el monitor además abre un issue y lo cierra cuando la alerta se cierra.',
+    },
+    {
+      act: 5,
+      seconds: 11,
+      route: repo,
+      target: '[data-tour="alerts"]',
+      monitor: 'kev',
+      title: 'Explotación activa: pasa a urgente',
+      body: 'El CVE entra al catálogo CISA KEV de vulnerabilidades explotadas. El monitor lo baja en cada pasada, y la alerta pasa a urgente en todo el portfolio.',
+    },
+    {
+      act: 5,
+      seconds: 12,
+      route: repo,
+      target: '[data-tour="alerts"]',
+      monitor: 'kev',
+      rereview: true,
+      execution: true,
+      title: 'Re-ejecutar el review la cierra',
+      body: 'El review nuevo incluye la vulnerabilidad, y desde ahí sigue el camino de siempre: entra al plan y la corrige fixdeps. La alerta se cierra sola.',
+    },
+    {
+      act: 5,
+      plate: true,
+      seconds: 12,
+      monitor: 'reviewed',
+      title: 'El monitor avisa, no corrige',
+      body: 'Ninguna alerta dispara una corrección automática, tampoco una urgente. La primera versión que corrige un CVE es código recién publicado, y aplicarla sin mirar convierte al monitor en una puerta de entrada a la cadena de suministro.',
+    },
+  ]
 }

@@ -185,6 +185,8 @@ export interface DependencyUpdate {
   fixedVulnerabilityIds?: string[]
   fixesCount?: number
   fixedVulnerabilityIdsTruncated?: boolean
+  /** Estado de falso positivo por id de vulnerabilidad (sólo los que tienen uno). */
+  falsePositives?: Record<string, FalsePositiveState>
 }
 
 export interface PlanLevel {
@@ -209,6 +211,7 @@ export interface ResidualPackage {
   vulnerabilityIds?: string[]
   count: number
   vulnerabilityIdsTruncated?: boolean
+  falsePositives?: Record<string, FalsePositiveState>
 }
 
 export interface SastFinding {
@@ -219,6 +222,9 @@ export interface SastFinding {
   kind?: string
   message: string
   inferred?: boolean
+  falsePositive?: boolean | FalsePositiveState
+  /** La declaración pendiente (para «Deshacer» y el tooltip). */
+  falsePositiveDeclaration?: number
 }
 
 export interface SastFile {
@@ -234,7 +240,9 @@ export interface SecretFinding {
   type: string
   line: number
   verified?: boolean
-  falsePositive?: boolean
+  /** `true` en la demo; con la API, `'recorded'` (suprimido por el review) o `'pending'` (declarado). */
+  falsePositive?: boolean | FalsePositiveState
+  falsePositiveDeclaration?: number
   inferred?: boolean
 }
 
@@ -295,6 +303,80 @@ export interface RepositoryDetail {
   units?: { fixdeps: number; fixcode: number; fixsecrets: number }
   unitDetail?: UnitDetail
   estimate?: Estimate
+  /** Falsos positivos vigentes: los que aplicó el último review y las declaraciones pendientes. */
+  falsePositives?: FalsePositives
+}
+
+// --- Falsos positivos (add-manual-false-positives) ---
+
+/** `pending`: declarado y todavía sin review que lo registre; `recorded`: el review lo suprime. */
+export type FalsePositiveState = 'pending' | 'recorded'
+export type FalsePositiveKind = 'dependency' | 'sast' | 'secret'
+export type FalsePositiveChannel = 'ledger' | 'dashboard' | 'issue' | string
+
+/** Una entrada del asset que aplicó el último review (`report.json → falsePositives`). */
+export interface FalsePositiveEntry {
+  /** `dependencies` | `sast` | `secrets`, como en el asset. */
+  kind: string
+  /** Identidad legible: `CVE pkg (eco)`, `regla archivo:línea` o `tipo archivo:línea`. */
+  identity: string
+  reason?: string
+  classifiedBy?: string
+  classifiedAt?: string
+  /** `auto` (veredicto de un flujo) o `reviewer` (una persona). */
+  source?: string
+  channel?: FalsePositiveChannel
+  expiresAt?: string
+  matched?: number
+}
+
+/** Identidad del hallazgo. Dependencia: `id`, `package`, `ecosystem`. SAST: `rule`, `file`, `line`. Secreto: `type`, `file`, `line`. */
+export interface FalsePositiveIdentity {
+  id?: string
+  package?: string
+  ecosystem?: string
+  rule?: string
+  type?: string
+  file?: string
+  line?: number
+}
+
+export interface PendingFalsePositive {
+  id: number
+  kind: FalsePositiveKind
+  identity: FalsePositiveIdentity
+  label: string
+  details: string
+  declaredBy: string
+  declaredAt: string
+}
+
+export interface FalsePositives {
+  entries: FalsePositiveEntry[]
+  pending: PendingFalsePositive[]
+}
+
+export interface FalsePositiveDeclarationCreate {
+  kind: FalsePositiveKind
+  identity: FalsePositiveIdentity
+  details: string
+  declaredBy: string
+}
+
+export interface FalsePositiveDeclaration {
+  id: number
+  kind: FalsePositiveKind
+  identity: FalsePositiveIdentity
+  label: string
+  finding: Record<string, unknown>
+  details: string
+  declaredBy: string
+  apiKeyName?: string | null
+  declaredAt: string
+  status: 'pending' | 'recorded' | 'cancelled'
+  recordedAt?: string | null
+  recordedRunKey?: string | null
+  cancelledAt?: string | null
 }
 
 export interface Dataset {

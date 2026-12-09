@@ -1,14 +1,17 @@
-import { useContext } from 'react'
+import { useContext, useState } from 'react'
 import { PhaseRunnerContext } from '../../app/phaseRunner'
 import { useStore } from '../../app/store'
 import { Pill } from '../../components/Pill'
 import { TriCheckbox, type TriState } from '../../components/TriCheckbox'
 import type { FleetRepository, RepositoryDetail } from '../../data/types'
 import type { LiveEstimate } from '../../domain/estimate'
+import { entriesOf, fpInfoFor, fpStateLabel, fpTooltip, type FpInfo, type FpState } from '../../domain/falsePositives'
 import { n, sevBg, sevFg, sevLabel } from '../../domain/format'
 import type { DepItem, Items } from '../../domain/items'
 import { bulkActions, poolFor, setSel, type Selection, type Tab } from '../../domain/selection'
+import { FalsePositiveDialog, type FpTarget } from './FalsePositiveDialog'
 import styles from './SelectionGrid.module.css'
+import { READ_ONLY_KEY_MSG, type FpActions } from './useFalsePositives'
 
 interface Props {
   slug: string
@@ -19,6 +22,8 @@ interface Props {
   est: LiveEstimate
   /** Repo gestionado desde una forja (su nombre): la grilla se lee pero no se arma una selección para ejecutar. */
   lockedBy?: string
+  /** Marcar / deshacer falsos positivos; ausente en la demo y en la edición review. */
+  fpActions?: FpActions
 }
 
 interface GridRow {
@@ -38,7 +43,12 @@ interface GridRow {
   flagColor: string
   checked: boolean
   disabled: boolean
-  fp?: boolean
+  fp?: FpState
+  fpInfo?: FpInfo
+  /** Qué marca la acción «Marcar como falso positivo» (ausente = no se ofrece). */
+  fpTarget?: FpTarget
+  /** Dependencias: CVE de la librería con estado de falso positivo. */
+  fpVulns?: Array<[string, FpInfo]>
   aria: string
   id?: string
 }
@@ -62,7 +72,22 @@ const TABS: Array<[Tab, string]> = [
   ['secrets', 'Secretos'],
 ]
 
-export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, lockedBy }: Props) {
+const depTarget = (
+  title: string,
+  pkg: string,
+  eco: string | undefined,
+  ids: string[] | undefined,
+  fps: Record<string, FpInfo>,
+  itemId?: string,
+): FpTarget | undefined => {
+  const vulnerabilities = (ids || []).filter((v) => !fps[v])
+  return vulnerabilities.length
+    ? { kind: 'dependency', title, identity: { package: pkg, ecosystem: eco }, vulnerabilities, itemId }
+    : undefined
+}
+
+export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, lockedBy, fpActions }: Props) {
+  const [dialog, setDialog] = useState<FpTarget | null>(null)
   const locked = lockedBy !== undefined
   const { state, dispatch } = useStore()
   // Sólo con un portfolio real (runner de jobs); en la edición review no hay provider.
@@ -93,8 +118,50 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, locke
       flagColor: u.applied === false ? 'var(--amber)' : u.requiresCodeChange ? 'var(--red)' : 'var(--fg3)',
       checked: !!sel[u.id],
       disabled: false,
+      fp: u.fp,
+      fpTarget: depTarget(u.package + ' (' + (u.ecosystem || '') + ')', u.package, u.ecosystem, u.fixedVulnerabilityIds, u.fpByVuln, u.id),
+      fpVulns: Object.entries(u.fpByVuln),
       aria: 'Seleccionar ' + u.package,
     }
+  }
+
+  // Falsos positivos que el review ya suprime: no llegan a la grilla, se listan aparte.
+  const recordedGroup = (kind: 'dependency' | 'sast'): Group[] => {
+    const entries = entriesOf(d, kind)
+    if (!entries.length) return []
+    return [
+      {
+        gkey: 'fp',
+        title: 'Falsos positivos registrados',
+        meta: 'suprimidos por el último review',
+        ids: [],
+        selectable: false,
+        rows: entries.map((e, i) => {
+          const info: FpInfo = { state: 'recorded', details: e.reason, by: e.classifiedBy, channel: e.channel || (e.source === 'auto' ? 'auto' : 'manual'), at: e.classifiedAt }
+          return {
+            key: 'fp:' + i,
+            name: e.identity,
+            nameFull: e.identity,
+            target: e.reason || '',
+            targetFull: e.reason || '',
+            sev: 'falso pos.',
+            sevBg: 'var(--line)',
+            sevFg: 'var(--fg)',
+            kind: '',
+            scope: info.channel || '',
+            info: e.classifiedBy ? 'por ' + e.classifiedBy : '',
+            infoFull: fpTooltip(info),
+            flag: '',
+            flagColor: 'var(--fg3)',
+            checked: false,
+            disabled: true,
+            fp: 'recorded',
+            fpInfo: info,
+            aria: e.identity + ' falso positivo',
+          }
+        }),
+      },
+    ]
   }
 
   let groups: Group[]
@@ -117,7 +184,11 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, locke
       meta: n(plan.residualTotal || 0) + ' vulns · no seleccionable',
       ids: [],
       selectable: false,
-      rows: (plan.residualByPackage || []).map((p, i) => ({
+      rows: (plan.residualByPackage || []).map((p, i) => {
+        const fps: Record<string, FpInfo> = {}
+        for (const [vuln, st] of Object.entries(p.falsePositives ?? {}))
+          fps[vuln] = fpInfoFor(d, 'dependency', { id: vuln, package: p.package, ecosystem: p.ecosystem }, st)
+        return {
         key: 'res:' + i,
         name: p.package,
         nameFull: p.package + ' (' + p.ecosystem + ')',
@@ -134,9 +205,13 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, locke
         flagColor: 'var(--bordo)',
         checked: false,
         disabled: true,
+        fpTarget: depTarget(p.package + ' (' + (p.ecosystem || '') + ')', p.package, p.ecosystem, p.vulnerabilityIds, fps),
+        fpVulns: Object.entries(fps),
         aria: p.package + ' sin fix disponible',
-      })),
+        }
+      }),
     })
+    groups.push(...recordedGroup('dependency'))
   } else if (tab === 'code') {
     groups = (d.sast.files || []).map((f, fi) => {
       const list = it.code.filter((x) => x.fi === fi)
@@ -166,10 +241,14 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, locke
           flagColor: 'var(--fg3)',
           checked: !!sel[x.id],
           disabled: false,
+          fp: x.fp,
+          fpInfo: x.fpInfo,
+          fpTarget: { kind: 'sast', title: x.rule + ' en ' + x.file + ':' + x.line, identity: { rule: x.rule, file: x.file, line: x.line }, itemId: x.id },
           aria: 'Seleccionar hallazgo ' + x.file + ' línea ' + x.line,
         })),
       }
     })
+    groups.push(...recordedGroup('sast'))
     if (est.codeHidden > 0)
       groups.push({
         gkey: 'hidden',
@@ -219,6 +298,8 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, locke
           checked: !!sel[x.id],
           disabled: false,
           fp: x.fp,
+          fpInfo: x.fpInfo,
+          fpTarget: { kind: 'secret', title: x.tipo + ' en ' + x.file + ':' + x.line, identity: { type: x.tipo, file: x.file, line: x.line }, itemId: x.id },
           aria: 'Seleccionar secreto en ' + x.file,
         })),
       }
@@ -269,6 +350,14 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, locke
         <span className={styles.selLabel}>
           {locked ? pool.length + ' en el plan · selección gestionada desde ' + lockedBy : selCount + ' de ' + pool.length + ' seleccionadas'}
         </span>
+        {fpActions?.disabledReason === READ_ONLY_KEY_MSG && (
+          <span className={styles.unitNote}>marcar como falso positivo: {READ_ONLY_KEY_MSG}</span>
+        )}
+        {fpActions?.error && (
+          <span className={styles.unitNote} role="alert">
+            {fpActions.error}
+          </span>
+        )}
         {!locked && realRun && tab === 'code' && (
           <span className={styles.unitNote}>se corrige por archivo y severidad: elegir un hallazgo incluye los demás del mismo par</span>
         )}
@@ -310,15 +399,20 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, locke
               {isOpen && (
                 <div>
                   {g.rows.map((r) => (
-                    <div key={r.key} className={styles.row} style={{ opacity: r.disabled ? 0.55 : r.fp ? 0.5 : 1 }}>
+                    <div key={r.key} className={styles.rowWrap} data-fp={r.fp || undefined}>
+                    <div className={styles.row} style={{ opacity: r.disabled && !r.fp ? 0.55 : 1 }}>
                       <input
                         type="checkbox"
                         checked={r.checked}
-                        disabled={r.disabled || locked}
+                        disabled={r.disabled || locked || !!r.fp}
                         aria-label={r.aria}
                         onChange={() => r.id && update((s) => setSel(s, [r.id!], !s[r.id!]))}
                       />
-                      <span className={styles.name} title={r.nameFull} style={{ textDecoration: r.fp ? 'line-through' : 'none' }}>
+                      <span
+                        className={styles.name}
+                        title={r.nameFull}
+                        style={{ textDecoration: r.fp ? 'line-through' : 'none', color: r.fp ? 'var(--fg3)' : undefined }}
+                      >
                         {r.name}
                       </span>
                       <span className={styles.target} title={r.targetFull}>
@@ -335,6 +429,48 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, locke
                       <span className={styles.flag} style={{ color: r.flagColor }}>
                         {r.flag}
                       </span>
+                      <span className={styles.fpCell}>
+                        {r.fp ? (
+                          <FpBadge info={r.fpInfo ?? { state: r.fp }} actions={fpActions} itemId={r.id} />
+                        ) : (
+                          fpActions &&
+                          r.fpTarget && (
+                            <button
+                              type="button"
+                              className={styles.fpBtn}
+                              aria-label="Marcar como falso positivo"
+                              title={fpActions.disabledReason ?? 'Marcar como falso positivo'}
+                              disabled={!!fpActions.disabledReason}
+                              onClick={() => setDialog(r.fpTarget!)}
+                            >
+                              falso positivo…
+                            </button>
+                          )
+                        )}
+                      </span>
+                    </div>
+                    {!!r.fpVulns?.length && !r.fp && (
+                      <div className={styles.fpVulns}>
+                        {r.fpVulns.map(([vuln, info]) => (
+                          <span key={vuln} className={styles.fpVuln}>
+                            <code>{vuln}</code>
+                            <FpBadge info={info} actions={fpActions} />
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                    {!!r.fpVulns?.length && r.fp && (
+                      <div className={styles.fpVulns}>
+                        {r.fpVulns.map(([vuln, info]) => (
+                          <span key={vuln} className={styles.fpVuln}>
+                            <code>{vuln}</code>
+                            {info.state === 'pending' && info.declaration !== undefined && fpActions && (
+                              <UndoButton actions={fpActions} declaration={info.declaration} itemId={r.id} label={'Deshacer ' + vuln} />
+                            )}
+                          </span>
+                        ))}
+                      </div>
+                    )}
                     </div>
                   ))}
                   {g.truncNote && <div className={styles.trunc}>{g.truncNote}</div>}
@@ -344,6 +480,43 @@ export function SelectionGrid({ slug, row, detail: d, items: it, sel, est, locke
           )
         })}
       </div>
+      {dialog && fpActions && (
+        <FalsePositiveDialog target={dialog} onClose={() => setDialog(null)} onSubmit={(body) => fpActions.declare(body)} />
+      )}
     </div>
+  )
+}
+
+function UndoButton({ actions, declaration, itemId, label }: { actions: FpActions; declaration: number; itemId?: string; label?: string }) {
+  const [busy, setBusy] = useState(false)
+  return (
+    <button
+      type="button"
+      className={styles.fpBtn}
+      aria-label={label ?? 'Deshacer'}
+      disabled={busy || !!actions.disabledReason}
+      title={actions.disabledReason ?? undefined}
+      onClick={() => {
+        setBusy(true)
+        void actions.undo(declaration, itemId).finally(() => setBusy(false))
+      }}
+    >
+      Deshacer
+    </button>
+  )
+}
+
+/** Estado «falso positivo · pendiente» o «falso positivo», con detalle, quién y canal en el tooltip. */
+function FpBadge({ info, actions, itemId }: { info: FpInfo; actions?: FpActions; itemId?: string }) {
+  return (
+    <span className={styles.fpBadge}>
+      <span className={styles.fpState} data-state={info.state} title={fpTooltip(info)}>
+        {fpStateLabel(info.state)}
+        {info.channel ? ' · ' + info.channel : ''}
+      </span>
+      {info.state === 'pending' && info.declaration !== undefined && actions && (
+        <UndoButton actions={actions} declaration={info.declaration} itemId={itemId} />
+      )}
+    </span>
   )
 }

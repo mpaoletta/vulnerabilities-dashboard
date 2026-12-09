@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef } from 'react'
 import { navigate } from '../app/route'
 import type { Store, TourState } from '../app/store'
+import { demoMonitorFor, type DemoMonitor } from '../data/demoMonitor'
 import type { Dataset } from '../data/types'
 import { itemsFor } from '../domain/items'
 import { selectCritical } from '../domain/selection'
@@ -26,6 +27,9 @@ export interface TourEngine {
 }
 
 const viewport = () => ({ w: window.innerWidth, h: window.innerHeight })
+
+/** El monitor simulado (add-demo-monitor-simulation): sólo en la demo. */
+const demoMonitor = (data: Dataset): DemoMonitor | null => (data.meta.source === 'database' ? null : demoMonitorFor(data))
 
 export function useTourEngine(store: Store, data: Dataset): TourEngine {
   const ctx = useRef({ store, data })
@@ -79,6 +83,19 @@ export function useTourEngine(store: Store, data: Dataset): TourEngine {
         const items = itemsFor(data.repositories[slug])
         later(() => store.dispatch({ type: 'sel/update', slug, items, fn: (s) => selectCritical(s, items) }), 30)
       }
+      const monitor = demoMonitor(data)
+      if (monitor && step.monitor) {
+        // Idempotente: al volver a un paso ya en su etapa no reinicia la animación ni el re-review.
+        // Un paso sin re-review cancela el que haya quedado en curso (por ejemplo, al retroceder).
+        const cur = monitor.get().stage
+        const showcase = monitor.inventory.showcase
+        const busy = !step.rereview && !!showcase && monitor.rereviewProgress(showcase) !== null
+        if ((cur !== step.monitor && !(step.rereview && cur === 'reviewed')) || busy) monitor.setStage(step.monitor)
+        if (step.packageSearch) later(() => token === applyToken && monitor.requestSearch(step.packageSearch!), 30)
+        if (step.rereview && monitor.get().stage !== 'reviewed' && monitor.rereviewProgress(stepSlug(step)) === null) {
+          later(() => token === applyToken && void monitor.rereview(stepSlug(step)), 600)
+        }
+      }
       if (step.plate) {
         patch({ spot: null, bubble: null })
         return
@@ -109,6 +126,8 @@ export function useTourEngine(store: Store, data: Dataset): TourEngine {
         exit()
         return
       }
+      // Vuelta nueva del kiosco: el monitor simulado vuelve al estado base.
+      if (nx === 0) demoMonitor(ctx.current.data)?.reset()
       patch({ i: nx, elapsed: 0 })
       apply(nx, true)
     }
@@ -183,12 +202,15 @@ export function useTourEngine(store: Store, data: Dataset): TourEngine {
     const start = (kiosk: boolean) => {
       if (!steps.length) return // portfolio vacío: no hay nada que recorrer
       startedAt = Date.now()
+      demoMonitor(ctx.current.data)?.reset()
       patch({ on: true, kiosk, i: 0, paused: !kiosk, elapsed: 0, idleSince: null, spot: null, bubble: null })
       apply(0, true)
       bind()
     }
     function exit() {
       applyToken++
+      // Salir a mitad del acto 5 no deja la demo con alertas urgentes.
+      if (T.on) demoMonitor(ctx.current.data)?.reset()
       patch({ on: false, kiosk: false, paused: true, spot: null, bubble: null, idleSince: null })
       unbind()
     }

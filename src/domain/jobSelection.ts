@@ -30,15 +30,16 @@ export function jobSelection(
   const seenPkg = new Set<string>()
   const packages: Array<{ ecosystem?: string; package: string }> = []
   for (const dep of it.deps) {
-    if (!sel[dep.id]) continue
+    if (!sel[dep.id] || dep.fp) continue
     const k = (dep.ecosystem ?? '') + '\u0000' + dep.package
     if (seenPkg.has(k)) continue
     seenPkg.add(k)
     packages.push(dep.ecosystem ? { ecosystem: dep.ecosystem, package: dep.package } : { package: dep.package })
   }
 
-  // Código: un par archivo+severidad por unidad.
-  const codeSel = it.code.filter((c) => sel[c.id])
+  // Código: un par archivo+severidad por unidad; un falso positivo no arrastra su par.
+  const codeLive = it.code.filter((c) => !c.fp)
+  const codeSel = codeLive.filter((c) => sel[c.id])
   const seenCode = new Set<string>()
   const codeFiles: Array<{ file: string; severity: Severity }> = []
   for (const c of codeSel) {
@@ -47,10 +48,10 @@ export function jobSelection(
     seenCode.add(k)
     codeFiles.push({ file: c.file, severity: c.sev })
   }
-  const allCode = codeSel.length > 0 && codeSel.length === it.code.length
+  const allCode = codeSel.length > 0 && codeSel.length === codeLive.length
 
   // Secretos: por archivo; los falsos positivos no cuentan para «todo» (nunca se corrigen).
-  const secretSel = it.secrets.filter((k) => sel[k.id])
+  const secretSel = it.secrets.filter((k) => sel[k.id] && !k.fp)
   const files = Array.from(new Set(secretSel.map((k) => k.file))).map((file) => ({ file }))
   const activeSecrets = it.secrets.filter((k) => !k.fp)
   const allSecrets = secretSel.length > 0 && activeSecrets.every((k) => sel[k.id])

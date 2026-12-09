@@ -349,6 +349,49 @@
   color: var(--fg2);
 }
 
+/* Controles del monitor simulado (add-demo-monitor-simulation) */
+.demoControls {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding-top: 10px;
+  border-top: 1px dashed var(--line);
+}
+
+.demoTag {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+  text-transform: uppercase;
+  padding: 2px 6px;
+  border: 1px solid var(--line2);
+  border-radius: 3px;
+  color: var(--fg3);
+}
+
+.demoActions {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.demoReset {
+  font-size: 12px;
+  font-weight: 700;
+  padding: 7px 12px;
+  background: transparent;
+  color: var(--fg2);
+  border: 1px solid var(--line2);
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.demoReset:disabled {
+  color: var(--fg3);
+  cursor: default;
+}
+
 /* Columna y filtro de alertas en la tabla */
 .check {
   display: flex;

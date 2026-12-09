@@ -1,10 +1,9 @@
-import { useRef, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { routeHash } from '../../app/route'
 import { Card } from '../../components/Card'
 import { Pill } from '../../components/Pill'
 import { SectionLabel } from '../../components/SectionLabel'
-import type { Connection } from '../../data/connection'
-import { COMPONENTS_LIMIT, searchComponents } from '../../data/monitor'
+import { COMPONENTS_LIMIT, type MonitorSource } from '../../data/monitor'
 import type { InventoryComponent } from '../../data/types'
 import { MIN_PACKAGE_QUERY, directLabel, plural } from '../../domain/monitor'
 import layout from '../shared/layout.module.css'
@@ -14,9 +13,10 @@ type Result = { query: string; items: InventoryComponent[] | null; error: string
 
 /**
  * «¿Qué repositorios usan este paquete?» (add-portfolio-cve-monitoring): busca en el inventario
- * de dependencias del portfolio conectado. Cada versión lista sus repositorios, con enlace a su vista.
+ * de dependencias del portfolio (la API o, en la demo, el monitor simulado). Cada versión lista sus
+ * repositorios, con enlace a su vista. En la demo, la guía puede cargar y ejecutar una búsqueda.
  */
-export function PackageSearch({ connection }: { connection: Connection }) {
+export function PackageSearch({ source }: { source: MonitorSource }) {
   const [q, setQ] = useState('')
   const [result, setResult] = useState<Result | null>(null)
   // Una respuesta que llega después de una búsqueda más nueva no la pisa.
@@ -24,21 +24,48 @@ export function PackageSearch({ connection }: { connection: Connection }) {
   const term = q.trim()
   const ready = term.length >= MIN_PACKAGE_QUERY
 
+  // Última búsqueda enviada, para refrescarla cuando cambian los datos.
+  const lastQuery = useRef<string | null>(null)
+  const run = useCallback(
+    (query: string, quiet = false) => {
+      const id = ++latest.current
+      lastQuery.current = query
+      if (!quiet) setResult({ query, items: null, error: null })
+      source.search(query).then(
+        (items) => id === latest.current && setResult({ query, items, error: null }),
+        (err: unknown) =>
+          id === latest.current && setResult({ query, items: null, error: err instanceof Error ? err.message : String(err) }),
+      )
+    },
+    [source],
+  )
+
   const submit = (e: FormEvent) => {
     e.preventDefault()
     if (!ready) return
-    const id = ++latest.current
-    setResult({ query: term, items: null, error: null })
-    searchComponents(connection, term).then(
-      (items) => id === latest.current && setResult({ query: term, items, error: null }),
-      (err: unknown) =>
-        id === latest.current && setResult({ query: term, items: null, error: err instanceof Error ? err.message : String(err) }),
-    )
+    run(term)
   }
+
+  // Demo: la guía pide una búsqueda, y cada cambio de etapa refresca la última sin «Buscando…».
+  const demo = source.demo
+  const lastSeq = useRef(0)
+  useEffect(() => {
+    if (!demo) return
+    const sync = () => {
+      const req = demo.searchRequest()
+      if (req && req.seq !== lastSeq.current) {
+        lastSeq.current = req.seq
+        setQ(req.q)
+        run(req.q)
+      } else if (lastQuery.current) run(lastQuery.current, true)
+    }
+    sync()
+    return demo.subscribe(sync)
+  }, [demo, run])
 
   const items = result?.items
   return (
-    <Card as="section" pad="md" data-packages className={styles.packages}>
+    <Card as="section" pad="md" data-packages data-tour="package-search" className={styles.packages}>
       <div className={layout.head}>
         <SectionLabel>Búsqueda de paquetes</SectionLabel>
         <span className={layout.note}>qué repositorios del portfolio usan una dependencia, y en qué versión</span>

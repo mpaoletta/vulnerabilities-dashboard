@@ -1,27 +1,30 @@
 import { useEffect, useState } from 'react'
-import type { Connection } from '../../data/connection'
-import { getMonitorStatus } from '../../data/monitor'
+import type { MonitorSource } from '../../data/monitor'
 import type { MonitorStatus } from '../../data/types'
 
 /**
- * Estado del monitor del portfolio conectado (add-portfolio-cve-monitoring). `null` en la demo,
- * mientras carga y si el endpoint falla: el portfolio se muestra igual, sin alertas.
- * `version` cambia cuando se recarga el dataset y vuelve a pedirlo.
+ * Estado del monitor (add-portfolio-cve-monitoring), de la API o del monitor simulado de la demo.
+ * `null` mientras carga y si el endpoint falla: el portfolio se muestra igual, sin alertas.
+ * `version` cambia cuando se recarga el dataset y vuelve a pedirlo; la fuente simulada además avisa
+ * cada cambio de etapa.
  */
-export function useMonitorStatus(connection: Connection | null, version?: string): MonitorStatus | null {
+export function useMonitorStatus(source: MonitorSource, version?: string): MonitorStatus | null {
   const [status, setStatus] = useState<MonitorStatus | null>(null)
 
   useEffect(() => {
-    if (!connection) return
     let stale = false
-    getMonitorStatus(connection).then(
-      (next) => !stale && setStatus(next),
-      () => !stale && setStatus(null),
-    )
+    const load = () =>
+      source.status().then(
+        (next) => !stale && setStatus(next),
+        () => !stale && setStatus(null),
+      )
+    load()
+    const off = source.subscribe(load)
     return () => {
       stale = true
+      off()
     }
-  }, [connection, version])
+  }, [source, version])
 
-  return connection ? status : null
+  return status
 }

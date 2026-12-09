@@ -31,11 +31,15 @@ export async function renderTenantApp(
   gates: PrGate[] = [],
   timeline: TimelinePoint[] = [],
   monitor: MonitorMock = {},
+  /** Respuestas extra que van antes de las de arriba (`undefined` = seguir con las de siempre). */
+  extra?: (url: string, method: string, init?: RequestInit) => Response | Promise<Response> | undefined,
 ) {
   const slugs = data.fleet.repositories.map((r) => r.slug)
   const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = String(input)
     const method = init?.method ?? 'GET'
+    const own = extra?.(url, method, init)
+    if (own) return own
     if (url.endsWith('/key')) return json({ name: 'dash', prefix: 'ab12', scope: 'operate' })
     if (url.endsWith('/workers'))
       return json([{ workerId: 'w1', hostname: 'mac', lastSeenAt: '', online: true, repositories: slugs }])

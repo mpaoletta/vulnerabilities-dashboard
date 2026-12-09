@@ -1,4 +1,4 @@
-import { act, cleanup, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { MonitorStatus } from '../../data/types'
@@ -15,6 +15,8 @@ import {
 import { renderApp } from '../../test/renderApp'
 import { renderTenantApp, resetTenantApp, type MonitorMock } from '../../test/renderTenantApp'
 import { tenantDataset } from '../../test/tenantDataset'
+import { DEMO_CVE_ID, demoMonitorFor, inventoryFor } from '../../data/demoMonitor'
+import { demoDataset } from '../../test/dataset'
 
 const bodyRows = () => within(screen.getByRole('table')).getAllByRole('row').slice(1)
 const slugs = () => bodyRows().map((r) => within(r).getAllByRole('cell')[0].textContent)
@@ -297,20 +299,6 @@ describe('Monitoreo continuo en el Portfolio', () => {
     expect(within(row(FORGE)).getByText('GitLab')).toBeInTheDocument()
   })
 
-  it('la demo no pide nada al monitor ni al inventario y no muestra nada de esto', async () => {
-    const fetchMock = vi.fn()
-    vi.stubGlobal('fetch', fetchMock)
-    await renderApp()
-    await act(async () => {})
-    expect(monitorCalls(fetchMock)).toEqual([])
-    expect(fetchMock).not.toHaveBeenCalled()
-    expect(section()).toBeNull()
-    expect(alertsHeader()).toBeNull()
-    expect(screen.queryByLabelText('Con alertas')).toBeNull()
-    expect(screen.queryByLabelText('Buscar paquete')).toBeNull()
-    expect(screen.queryByText('Búsqueda de paquetes')).toBeNull()
-  })
-
   describe('búsqueda de paquetes', () => {
     const MONITOR: MonitorMock = { status: monitorStatus(), alerts: monitorAlerts(), components: inventoryComponents() }
     const item = (purl: string) => document.querySelector(`[data-component="${purl}"]`) as HTMLElement
@@ -375,5 +363,88 @@ describe('Monitoreo continuo en el Portfolio', () => {
       expect(section()).toBeNull()
       expect(screen.getByLabelText('Buscar paquete')).toBeInTheDocument()
     })
+  })
+})
+
+describe('Monitoreo simulado en el Portfolio de la demo (add-demo-monitor-simulation)', () => {
+  const D = demoDataset()
+  const inv = inventoryFor(D)
+  afterEach(() => {
+    vi.useRealTimers()
+    act(() => demoMonitorFor(D).reset())
+    vi.unstubAllGlobals()
+  })
+  const cell = (slug: string) => document.querySelector(`[data-alerts="${slug}"]`) as HTMLElement
+  const count = (slug: string) => Number(cell(slug).querySelector('b')?.textContent ?? 0)
+  const controls = () => document.querySelector('[data-demo-controls]') as HTMLElement | null
+
+  it('estado base: sección del monitor, columna con las alertas de fondo y sin pedidos de red', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await renderApp()
+    await act(async () => {})
+    expect(document.querySelector('[data-monitor="ok"]')).toBeInTheDocument()
+    expect(document.querySelector('[data-tour="monitor"]')).toBeInTheDocument()
+    expect(screen.getByRole('columnheader', { name: /^Alertas/ })).toBeInTheDocument()
+    expect(document.querySelector('[data-tour="col-alerts"]')).toBeInTheDocument()
+    expect(document.querySelector('[data-tour="package-search"]')).toBeInTheDocument()
+    expect(screen.getByLabelText('Con alertas')).toBeInTheDocument()
+    for (const b of inv.background) expect(count(b.slug)).toBe(1)
+    expect(document.querySelector('[data-monitor-fact="urgent"]')).toHaveTextContent(/^Urgentes0$/)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('«Simular CVE nuevo» enciende las alertas de a una; después «Marcar como explotado (KEV)»', async () => {
+    await renderApp()
+    await act(async () => {})
+    vi.useFakeTimers()
+    const other = inv.protagonist.slugs.find((s) => !inv.background.some((b) => b.slug === s))!
+    expect(count(other)).toBe(0)
+    fireEvent.click(within(controls()!).getByRole('button', { name: 'Simular CVE nuevo' }))
+    await act(async () => {
+      vi.advanceTimersByTime(3000)
+    })
+    for (const slug of inv.protagonist.slugs) expect(count(slug)).toBeGreaterThanOrEqual(1)
+    expect(count(other)).toBe(1)
+    fireEvent.click(within(controls()!).getByRole('button', { name: 'Marcar como explotado (KEV)' }))
+    await act(async () => {})
+    expect(document.querySelector('[data-monitor-fact="urgent"]')).toHaveTextContent(/^Urgentes21$/)
+    expect(within(controls()!).getByRole('button', { name: 'Marcar como explotado (KEV)' })).toBeDisabled()
+    fireEvent.click(within(controls()!).getByRole('button', { name: 'Restablecer' }))
+    await act(async () => {})
+    expect(count(other)).toBe(0)
+  })
+
+  it('búsqueda de follow-redirects sobre el inventario simulado', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    await renderApp()
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Buscar paquete'), 'follow-redirects{Enter}')
+    await act(async () => {})
+    const items = document.querySelectorAll('[data-component^="pkg:npm/follow-redirects@"]')
+    expect(items).toHaveLength(inv.protagonist.components.length)
+    expect(fetchMock).not.toHaveBeenCalled()
+  })
+
+  it('la búsqueda refleja el CVE cuando cambia la etapa', async () => {
+    await renderApp()
+    const user = userEvent.setup()
+    await user.type(screen.getByLabelText('Buscar paquete'), 'follow-redirects{Enter}')
+    await act(async () => {})
+    expect(screen.queryAllByText('1 vulnerabilidad vigente')).toHaveLength(0)
+    await act(async () => demoMonitorFor(D).setStage('kev'))
+    await act(async () => {})
+    expect(screen.getAllByText('1 vulnerabilidad vigente')).toHaveLength(inv.protagonist.components.length)
+    expect(DEMO_CVE_ID).toMatch(/^DEMO-/)
+  })
+
+  it('con un portfolio conectado no hay controles de la demo', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    await renderTenantApp('#/dashboard', monitorDataset(), [], [], { status: monitorStatus() })
+    expect(document.querySelector('[data-monitor]')).toBeInTheDocument()
+    expect(controls()).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Simular CVE nuevo' })).toBeNull()
+    resetTenantApp()
   })
 })

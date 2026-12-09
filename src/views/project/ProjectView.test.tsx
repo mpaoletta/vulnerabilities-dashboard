@@ -9,6 +9,7 @@ import { itemsFor } from '../../domain/items'
 import { demoDataset } from '../../test/dataset'
 import App from '../../app/App'
 import type { PrGate } from '../../data/types'
+import { DEMO_CVE_ID, REREVIEW_TICKS, REREVIEW_TICK_MS, demoMonitorFor, inventoryFor } from '../../data/demoMonitor'
 
 const SLUG = 'vega-web'
 
@@ -423,7 +424,7 @@ describe('Alertas del monitor en Proyecto', () => {
     expect(within(panel()!).getByRole('note')).toHaveTextContent('todavía no forman parte del review')
   })
 
-  it('en la demo no hay panel ni pedidos al monitor', async () => {
+  it('en la demo, un repo sin alertas no tiene panel ni pide nada al monitor', async () => {
     const fetchMock = vi.fn()
     vi.stubGlobal('fetch', fetchMock)
     await renderApp('#/repo/' + SLUG)
@@ -432,5 +433,60 @@ describe('Alertas del monitor en Proyecto', () => {
     expect(screen.queryByText('Alertas del monitor')).toBeNull()
     expect(fetchMock.mock.calls.filter(([url]) => /\/(monitor|inventory)\//.test(String(url)))).toEqual([])
     expect(fetchMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('Alertas del monitor simulado en Proyecto (add-demo-monitor-simulation)', () => {
+  const D = demoDataset()
+  const inv = inventoryFor(D)
+  const SHOWCASE = inv.showcase!
+  const monitor = demoMonitorFor(D)
+  afterEach(() => {
+    vi.useRealTimers()
+    act(() => monitor.reset())
+  })
+  const panel = () => document.querySelector('[data-alerts-panel]') as HTMLElement | null
+  const cveRow = () => panel()?.querySelector(`[data-alert="${DEMO_CVE_ID}"]`) as HTMLElement | null
+
+  it('estado base: el repo de la guía muestra su alerta de fondo, sin el CVE', async () => {
+    await renderApp('#/repo/' + SHOWCASE)
+    await act(async () => {})
+    expect(panel()).toHaveAttribute('data-tour', 'alerts')
+    expect(cveRow()).toBeNull()
+  })
+
+  it('new-cve: lista DEMO-2026-0001 y ofrece «Re-ejecutar review»; kev la vuelve urgente sin recargar', async () => {
+    act(() => monitor.setStage('kev'))
+    act(() => monitor.setStage('new-cve'))
+    await renderApp('#/repo/' + SHOWCASE)
+    await act(async () => {})
+    expect(cveRow()).toBeInTheDocument()
+    expect(cveRow()).not.toHaveAttribute('data-urgent')
+    expect(within(panel()!).getByRole('button', { name: 'Re-ejecutar review' })).toBeEnabled()
+    await act(async () => monitor.setStage('kev'))
+    await act(async () => {})
+    expect(cveRow()).toHaveAttribute('data-urgent', 'true')
+    expect(within(cveRow()!).getByText('explotación activa')).toBeInTheDocument()
+  })
+
+  it('el re-review simulado cierra la alerta del CVE en el repo, sin confirmación', async () => {
+    act(() => monitor.setStage('kev'))
+    await renderApp('#/repo/' + SHOWCASE)
+    await act(async () => {})
+    const confirm = vi.spyOn(window, 'confirm')
+    vi.useFakeTimers()
+    fireEvent.click(within(panel()!).getByRole('button', { name: 'Re-ejecutar review' }))
+    await act(async () => {
+      vi.advanceTimersByTime(REREVIEW_TICK_MS * 2)
+    })
+    expect(within(panel()!).getByRole('button', { name: /^Ejecutando review… \d+%$/ })).toBeDisabled()
+    await act(async () => {
+      vi.advanceTimersByTime(REREVIEW_TICK_MS * REREVIEW_TICKS)
+    })
+    expect(cveRow()).toBeNull()
+    expect(panel()).toBeInTheDocument()
+    expect(confirm).not.toHaveBeenCalled()
+    expect(monitor.get()).toMatchObject({ stage: 'reviewed', reviewedSlug: SHOWCASE })
+    confirm.mockRestore()
   })
 })
